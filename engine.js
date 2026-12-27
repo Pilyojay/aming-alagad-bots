@@ -641,7 +641,7 @@ function person(c,s,r,g,t,m){
   const point=q=='point'&&k==D&&!m.walk,th=Math.atan2(Hd[1]-El[1],Hd[0]-El[0]),hx=n1(Hd[0]+Math.cos(th)*5),hy=n1(Hd[1]+Math.sin(th)*5);
   return{k,Hd,s:tube([Sh,El,Hd],B.aw-5,skin)+sleeveOf(g,B,Sh,El,Hd,k)+(point?ln(`M${hx} ${hy}l${n1(Math.cos(th)*27)} ${n1(Math.sin(th)*27)}`,INK,15)+ln(`M${hx} ${hy}l${n1(Math.cos(th)*27)} ${n1(Math.sin(th)*27)}`,skin,8):'')+C(hx,hy,B.aw*.66,skin,SK3)+ln(`M${n1(hx+Math.cos(th-1.5*k*D)*4)} ${n1(hy+Math.sin(th-1.5*k*D)*4)}l${n1(Math.cos(th-.7*k*D)*9)} ${n1(Math.sin(th-.7*k*D)*9)}`,shade(skin,-.35),3)}});
  let h=s.hold?{...hold0(s)}:null;const real=1/(sizeOf(c)||1);let held='',behind='';
- if(q=='eat'&&s.attable&&!h){const a=arms.find(x=>x.k==D);held=G(`translate(${pt(a.Hd)}) rotate(${-D*28})`,prop({type:'spoon'}))}
+ if(q=='eat'&&s.attable&&!h){const a=arms.find(x=>x.k==D);held=G(`translate(${pt(a.Hd)}) rotate(${-D*74}) scale(.72)`,prop({type:'spoon'}))}
  if(h&&!m.passing){const a=arms.find(x=>x.k==D),two=['hold','sit','read','open'].includes(q)&&h.type!='umbrella',k=(h.scale||.9)*real;if(two&&h.type=='camera')h={...h,strap:q=='hold'};if(q=='open')h={...h,u:ez(((m.s??9)-.15)/.9)};
   if(h.type=='umbrella'&&!h.svg)held=G(`translate(${pt(a.Hd)}) scale(${D*(h.scale||1)*real} ${(h.scale||1)*real}) rotate(${-14-r.lean*D})`,prop(h));
   else if(desk&&(['desk','desk_sleep','write'].includes(q)||/^(laptop|book|notebook|paper|pencil|box)$/.test(h.type)&&!['hold','give','read','open'].includes(q))){held='';h.lies=1}
