@@ -31,6 +31,19 @@ const p2=n=>String(n).padStart(2,'0'),local=t=>{if(!t)return'';const d=new Date(
 function slotsFrom(days){const o=[],n=new Date();for(let i=0;i<days;i++)for(const s of [...S.slots].sort()){const[h,m]=s.split(':').map(Number),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,h,m).getTime();if(S.days.includes(new Date(t).getDay())&&t>Date.now()+20*6e4)o.push(t)}return o}
 function nextSlot(){const used=new Set(vids().map(v=>v.slot));return slotsFrom(120).find(t=>!used.has(t))||null}
 
+/* ---------- the streak: days in a row with a finished video, by Manila time ---------- */
+const DAY=864e5,dayOf=t=>new Date(t+8*36e5).toISOString().slice(0,10);
+const madeDays=()=>new Set([...(S.made||[]),...vids().filter(v=>v.file||v.source=='upload').map(v=>dayOf(v.done||v.created))]);
+function streak(now=Date.now()){const d=madeDays(),run=t=>{let n=0;while(d.has(dayOf(t-n*DAY)))n++;return n},today=d.has(dayOf(now)),n=run(today?now:now-DAY);
+ return{n,today,best:Math.max(n,...[...d].map(x=>run(Date.parse(x)+4*36e5))),week:[6,5,4,3,2,1,0].map(i=>({on:d.has(dayOf(now-i*DAY)),l:'SMTWTFS'[new Date(now-i*DAY+8*36e5).getUTCDay()]}))}}
+/* keep the days themselves too, so deleting an old video does not break the streak */
+function bank(){const all=[...madeDays()].sort().slice(-400);if(all.join()!=(S.made||[]).join()){S={...S,made:all};saveS()}}
+const flame=(()=>{const k=document.createElement('canvas');k.width=k.height=12;const g=k.getContext('2d');[['#f0563c',['00000100000','00001100000','00011101000','00111111000','01111111100','01111111110','11111111110','11111111110','01111111100','00111111000']],['#ffc46b',['','','','','00001000000','00011010000','00011110000','00111111000','00111111000','00011110000']]].forEach(([c,r])=>{g.fillStyle=c;r.forEach((l,y)=>[...l].forEach((b,x)=>b=='1'&&g.fillRect(x,y+1,1,1)))});return k.toDataURL()})();
+function drawStreak(){const s=streak();put('streak',`<img alt="" src="${flame}" class="${s.today?'':'dim'}"><div><b>${s.n?`${s.n}-day streak`:'No streak yet'}</b><small>${s.today?'Today is done.':s.n?'Finish a video today to keep it.':'Finish a video today to start one.'}${s.best>s.n?` Best: ${s.best} days.`:''}</small></div><span class="week" role="img" aria-label="${s.week.filter(d=>d.on).length} of the last 7 days have a video">${s.week.map(d=>`<i class="${d.on?'on':''}">${d.l}</i>`).join('')}</span>`)}
+let filmed=null;const THANKS=['Salamat, boss!','Kaya natin ito!','Isa pa!','Galing natin!','Next video na!','Yehey!'];
+const cheer=words=>{if(view!='office')return false;const r=$('office').getBoundingClientRect();const inView=id=>{const t=TAG[id].getBoundingClientRect();return t.left>0&&t.right<innerWidth&&t.top>30&&t.bottom<innerHeight};return off.party(words,inView)&&!$('dlg').open&&!$('wd').open&&r.bottom>120&&r.top<innerHeight-120};
+$('praise').onclick=()=>{const w=[...THANKS].sort(()=>Math.random()-.5);if(!cheer(w.slice(0,3)))toast(`The bots say: ${w[0]}`)};
+
 /* ---------- drawing a story ---------- */
 const XS=new XMLSerializer(),DP=new DOMParser();
 /* The 3D look is switched off: the bots make 2D cartoons only. Set WITH3D to true to bring the choice back */
@@ -117,7 +130,7 @@ const NAMES={write:'generate',voice:'film',film:'film',keep:'load',caption:'capt
 function stage(s,text,k){for(const b in talk)delete talk[b];talk[NAMES[s]]=text;$('ptext').textContent=text+(s=='film'?'. Keep this page open.':'');$('pbar').style.width=(k*100).toFixed(1)+'%';bubbles()}
 async function run(fn){if(job)return;const ctl=job=new AbortController();$('gerr').hidden=true;$('prog').hidden=false;setPlay(false);$('stop').disabled=false;render();
  try{await fn(ctl.signal)}catch(e){if(e?.code!='cancelled'){$('gerr').textContent=why(e);log('check',why(e));$('gerr').hidden=false;if(!e?.say&&!e?.code)console.error(e)}}
- job=null;for(const b in talk)delete talk[b];$('prog').hidden=true;render();draw()}
+ job=null;for(const b in talk)delete talk[b];$('prog').hidden=true;render();draw();const f=filmed;filmed=null;if(f&&$('gerr').hidden&&!ctl.signal.aborted)return cheer(['Good job, bots!','Yehey!','Tapos na!'])}
 async function keep(blob,name){if(!assets)return null;try{return(await assets.upload(blob)).id}catch(e){if(e?.code=='store_unavailable'){await wait(1500);return(await assets.upload(blob)).id}throw{say:e?.code=='quota_or_state'?'The app is out of storage. Delete old videos, then press Film again.':e?.code=='too_large'?'That video is over 32 MB, so the app cannot keep it.':'The video could not be saved. Press Film again.'}}}
 const local_files=new Map();
 async function filmInto(id,signal){let v=V.get(id);if(v.vnew&&!voices.has(id)&&recorded(v)&&mcp){await pullVoice(id,signal);v=V.get(id)}stage('film','Filming',0);
@@ -127,23 +140,23 @@ async function filmInto(id,signal){let v=V.get(id);if(v.vnew&&!voices.has(id)&&r
  try{f=await filmStory(e,signal,k=>stage('film',`Filming${e.is3D?' in 3D':''}${voice?' with voice':''}, ${Math.round(k*100)}%`,k),voice)}finally{end3D(e)}
  local_files.set(id,f.blob);
  stage('keep','Putting the video away',1);const old=[v.file,v.thumb],file=await keep(f.blob),thumb=await keep(f.thumb);const n=V.get(id);if(!n)return;
- await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from||styleOf(n)!=style,vp9:!f.h264,sndok:true,vnew:false,slot:n.slot||nextSlot()});
- log('film',`Filmed "${n.title}", ${Math.round(e.duration)} seconds.`);if(!n.slot&&V.get(id).slot)log('schedule',`"${n.title}" goes out ${when(V.get(id).slot)}.`);
+ const was=streak().today;await save({...n,done:n.done||(n.file?n.created:Date.now()),file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from||styleOf(n)!=style,vp9:!f.h264,sndok:true,vnew:false,slot:n.slot||nextSlot()});
+ bank();const day=streak();filmed={id,note:!was&&day.today&&day.n>1?` That is ${day.n} days in a row.`:''};log('film',`Filmed "${n.title}", ${Math.round(e.duration)} seconds.`);if(!was&&day.today)log('check',day.n>1?`Good job, bots! ${day.n} days in a row.`:'Good job, bots! A new streak starts today.');if(!n.slot&&V.get(id).slot)log('schedule',`"${n.title}" goes out ${when(V.get(id).slot)}.`);
  if(assets)old.filter(Boolean).forEach(o=>assets.delete(o).catch(()=>{}));if(!f.h264)toast('Made with VP9. TikTok may refuse it, so use Chrome on a computer.')}
 $('gen').onclick=()=>{const topic=$('topic').value.trim();if(!topic){toast('Type a story topic first.');$('topic').focus();return}
  $('dlg').close();
- const style=look;run(async sig=>{stage('write','Thinking of a story',0);const secs=+$('secs').value;
+ const style=look;let made=false;run(async sig=>{stage('write','Thinking of a story',0);const secs=+$('secs').value;
   const voice=$('withvoice').checked&&!!mcp,own=topic.length>250,n=secs/(voice?2.4:2.8);
   const{story,post}=await writeStory(`Write a new story that lasts ${secs} seconds: ${Math.round(n)} to ${Math.round(n*1.12)} lines of about 36 letters each, in ${Math.max(3,Math.round(secs/8))} or more scenes. This length wins over any other length in the rules. ${secs>90?'Fill it with more events and turns, not with slower telling. ':''}If the person gives their own script, its length wins.${$('mood').value?' Mood: '+$('mood').value.toLowerCase()+'.':''}\nTopic, or the person's own script (then keep their words):\n${topic}`,sig,own?0:secs,voice);
   const id=nid();await save({id,created:Date.now(),source:'story',topic,title:String(story.title||topic).slice(0,90),story:JSON.stringify(story),style,caption:String(post.caption||''),tags:String(post.tags||''),slot:null,posted:false,file:null,thumb:null,stale:true});
-  log('generate',`Finished the story "${V.get(id).title}", ${story.scenes.length} scenes.`);const took=Math.round(spoken(story,storyEngine(story),voice));if(!own&&took<secs*.9)log('check',`"${V.get(id).title}" came out about ${took} seconds, shorter than the ${secs} you chose.`);log('caption',`Caption ready for "${V.get(id).title}".`);openVideo(id);$('topic').value='';keepDraft();let vbad=null;if($('withvoice').checked&&mcp)try{await makeVoice(id,sig);vbad=await addVoice(id,sig)}catch(e){if(e?.code=='cancelled')throw e;vbad=why(e);log('film',vbad)}await filmInto(id,sig);openVideo(id);toast(vbad||'Your video is filmed, captioned and scheduled.');if(!$('dlg').open)go('film')})};
+  log('generate',`Finished the story "${V.get(id).title}", ${story.scenes.length} scenes.`);const took=Math.round(spoken(story,storyEngine(story),voice));if(!own&&took<secs*.9)log('check',`"${V.get(id).title}" came out about ${took} seconds, shorter than the ${secs} you chose.`);log('caption',`Caption ready for "${V.get(id).title}".`);openVideo(id);$('topic').value='';keepDraft();let vbad=null;if($('withvoice').checked&&mcp)try{await makeVoice(id,sig);vbad=await addVoice(id,sig)}catch(e){if(e?.code=='cancelled')throw e;vbad=why(e);log('film',vbad)}await filmInto(id,sig);openVideo(id);made=true;if(vbad)filmed=null;toast(vbad||`Good job, bots! Your video is filmed, captioned and scheduled.${filmed?.note||''}`)}).then(async seen=>{if(!made)return;if(seen)await wait(3200);if(!job&&!$('dlg').open&&!$('wd').open)go('film')})};
 /* 2D or 3D: one choice for new videos, one for the video that is open */
 let look='2d';$('newlook').parentNode.hidden=$('look').parentNode.hidden=$('lookhelp').hidden=!WITH3D;try{if(WITH3D&&localStorage.getItem('alagad-look')=='3d')look='3d'}catch{}
 const press=(id,s)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.look==s));press('newlook',look);
 $('newlook').onclick=e=>{const s=e.target.closest('button')?.dataset.look;if(!s)return;look=s;press('newlook',s);try{localStorage.setItem('alagad-look',s)}catch{}if(s=='3d')load3D().catch(e=>toast(e.say))};
 $('look').onclick=async e=>{const s=e.target.closest('button')?.dataset.look,v=V.get(cur);if(!s||job||!v?.story||s==styleOf(v))return;await save({...v,style:s,stale:true});if(s=='3d')toast('Building the 3D preview');openVideo(v.id)};
 $('stop').onclick=()=>{job?.abort();$('stop').disabled=true};
-$('film').onclick=()=>run(async sig=>{const id=cur;await filmInto(id,sig);openVideo(id)});
+$('film').onclick=()=>run(async sig=>{const id=cur;await filmInto(id,sig);openVideo(id);toast(`Good job, bots! "${cut(V.get(id).title,40)}" is filmed.${filmed?.note||''}`)});
 /* voice: ElevenLabs reads the story and returns word times. The page cannot fetch the MP3, so ElevenLabs' own sandbox makes a small copy and prints it
    as text, 14 bits a letter, which the page turns back into sound. One call returns at most 8,000 letters on each of stdout and stderr. */
 const EL='Elevenlabs MCP',voices=new Map(),say=st=>st.scenes.flatMap(s=>s.lines),words=t=>t.trim().split(/\s+/).length;
@@ -319,7 +332,7 @@ async function load(files){files=[...files].filter(f=>f.type.startsWith('video/'
   stage('keep','Loading video'+n,i/files.length);$('lmsg').textContent='Loading '+f.name;const st=await stills(f),id=nid(),ext=(f.name.match(/\.\w+$/)||['.mp4'])[0].toLowerCase();let file=null,thumb=null,note='';
   if(['video/mp4','video/webm'].includes(f.type)&&f.size<=32*1048576){try{file=await keep(f)}catch(e){note=why(e)}}else note=f.size>32*1048576?'Over 32 MB':'MOV or another format';
   if(st.thumb)try{thumb=await keep(st.thumb)}catch{}
-  local_files.set(id,f);let v={id,created:Date.now(),source:'upload',title:f.name.replace(/\.\w+$/,''),name:f.name,topic:about,caption:'',tags:'',slot:nextSlot(),posted:false,file,thumb,ext,secs:st.secs||null,note};await save(v);kept++;log('load',`${f.name} added.`+(note?' '+note+', so keep the file yourself.':''));if(v.slot)log('schedule',`"${v.title}" goes out ${when(v.slot)}.`);
+  local_files.set(id,f);let v={id,created:Date.now(),source:'upload',title:f.name.replace(/\.\w+$/,''),name:f.name,topic:about,caption:'',tags:'',slot:nextSlot(),posted:false,file,thumb,ext,secs:st.secs||null,note};await save(v);bank();kept++;log('load',`${f.name} added.`+(note?' '+note+', so keep the file yourself.':''));if(v.slot)log('schedule',`"${v.title}" goes out ${when(v.slot)}.`);
   stage('caption','Writing the caption'+n,(i+.6)/files.length);if(!noCap)try{const c=await caption(v,st.out,sig);await save({...V.get(id),...c});log('caption',`Caption ready for "${c.title}".`)}catch(e){if(e?.code=='cancelled')throw e;noCap=e}}});
  $('lmsg').textContent=`${kept} ${kept==1?'video':'videos'} loaded and scheduled.`+(noCap?' No caption: '+why(noCap):'')}
 $('pick').onclick=()=>$('files').click();$('files').onchange=e=>{load(e.target.files);e.target.value=''};
@@ -344,7 +357,7 @@ function bubbles(){const L=lines(),chip=(x,c='')=>`<span class="${c}">${esc(x)}<
  const today=S.slots.map(s=>{const[h,m]=s.split(':').map(Number),v=L.a.filter(v=>{const d=new Date(v.slot||0);return v.slot>Date.now()&&d.getHours()==h&&d.getMinutes()==m}).sort((x,y)=>x.slot-y.slot)[0];return chip(clock(s)+(v?' '+cut(v.title,12):''),v?'full':'')}).join('');
  const body={generate:chip('Pinoy story skill'),film:chip(L.st.length?pl(L.st.filter(v=>v.file&&!v.stale).length,'video')+' filmed':'MP4, 9:16'),load:L.up.slice(0,2).map(v=>chip(v.name||v.title)).join('')||chip('No files yet'),caption:S.rules.split(/[,\n]+/).filter(x=>x.trim()).slice(0,4).map(x=>chip(x.trim())).join('')||chip('No custom rules'),schedule:today||chip('No daily times'),check:chip('Captions',L.a.length&&!L.a.some(v=>!v.caption)?'full':'')+chip('Times',L.a.length&&!L.a.some(v=>!v.slot||v.slot<Date.now())?'full':'')+chip('Files',L.a.length&&!L.q.o.some(o=>o[2]=='story')?'full':''),post:S.platforms.map(x=>chip(x)).join('')};
  put('cards',IDS.map(k=>`<div class="node n-${k}${talk[k]?' busy':''}" data-n="${k}" data-k="${k}" style="${PLACE[k]}"><div class="bubble">${esc(talk[k]||L.t[k])}</div><button class="card" data-open="${k}"><span class="who"><span><b>${BOTS[k][0]}</b><small>${BOTS[k][1]}</small></span><img class="face" alt="" src="${FACE[k]}"></span><span class="chips">${body[k]}</span></button></div>`).join(''));
- for(const k of IDS)TAG[k].classList.toggle('busy',!!talk[k]);off.work(busy);$('mtext').textContent=L.t.check;$('next').textContent=L.next?`Next post: ${L.next.title}, ${when(L.next.slot)}`:'Tap a bot to open its panel';if(tab)$('dstat').textContent=talk[tab]||L.t[tab];wires()}
+ for(const k of IDS)TAG[k].classList.toggle('busy',!!talk[k]);off.work(busy);$('mtext').textContent=L.t.check;drawStreak();$('next').textContent=L.next?`Next post: ${L.next.title}, ${when(L.next.slot)}`:'Tap a bot to open its panel';if(tab)$('dstat').textContent=talk[tab]||L.t[tab];wires()}
 /* workflow cards and the lines between them */
 const PLACE={generate:'--c:1;--r:1',film:'--c:2;--r:1',load:'--c:1;--r:2',caption:'--c:2;--r:2',schedule:'--c:3;--r:1',check:'--c:4;--r:1',post:'--c:3;--r:2'};
 const LINKS=[['generate','film'],['film','caption'],['load','caption'],['caption','schedule'],['schedule','check'],['check','post',1]];
@@ -384,7 +397,7 @@ function runAll(){$('dlg').close();run(async sig=>{log('check','I am taking over
  log('check',n?`Done. ${pl(n,'job')} finished.`:'Nothing was open.');toast(n?'Everything open is done.':'Nothing was open.')})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)go(b.dataset.open)});
 const ACT={watch:v=>watch(v),open:v=>{if(v.story){openVideo(v.id);go('film')}else go('caption')},ask:v=>{asking=v.id;render()},nodel:()=>{asking=null;render()},
- del:v=>{asking=null;V.delete(v.id);if(cur==v.id)openVideo(null);render();write('videos/'+v.id,null);if(assets)[v.file,v.thumb].filter(Boolean).forEach(i=>assets.delete(i).catch(()=>{}))},
+ del:v=>{bank();asking=null;V.delete(v.id);if(cur==v.id)openVideo(null);render();write('videos/'+v.id,null);if(assets)[v.file,v.thumb].filter(Boolean).forEach(i=>assets.delete(i).catch(()=>{}))},
  recap:v=>run(async sig=>{stage('caption','Writing the caption',.4);let ims=[];if(v.source=='upload')try{ims=(await stills(await getFile(v))).out}catch{}const c=await caption(v,ims,sig);await save({...V.get(v.id),caption:c.caption,tags:c.tags});log('caption',`New caption for "${v.title}".`)}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)}),
  copycap:v=>copy(full(v),'Caption copied.'),dl:v=>download(v),posted:v=>{save({...v,posted:true});log('post',`"${v.title}" is posted.`);toast('Marked as posted.')},hand:()=>{copy(handText(),'Copied. Paste it into Claude in Chrome.');log('post','Instructions copied for Claude.')},
  addslot:()=>{S={...S,slots:[...S.slots,'09:00']};saveS()},rmslot:(v,d)=>{S={...S,slots:S.slots.filter((_,i)=>i!=d.i)};saveS()},

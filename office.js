@@ -1,15 +1,15 @@
-/* The office: a small isometric pixel scene drawn by code. Office({canvas, onmove}) returns {bots, work, say, start, stop}.
+/* The office: a small isometric pixel scene drawn by code. Office({canvas, onmove}) returns {bots, work, party, start, stop}.
    World units are floor tiles: x runs down to the right, y down to the left, z is up in pixels. */
 const OW=560,OH=344;
-function pixelBot(g,cx,by,c,{t=0,walk=false,sit=false,work=false,look=1,blink=false}={}){ // cx centre, by feet line
+function pixelBot(g,cx,by,c,{t=0,walk=false,sit=false,work=false,look=1,blink=false,cheer=false}={}){ // cx centre, by feet line
  const r=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(Math.round(cx+x),Math.round(by+y),w,h)},st=Math.floor(t*8)%2,O='#17141f',d=shade(c,.68),l=shade(c,1.25);
  const b=walk?-st:work?-(Math.floor(t*6)%2):0,z=sit?3:0;
  if(!sit){r(-5,-4-(walk&&st?1:0),4,4,O);r(1,-4-(walk&&!st?1:0),4,4,O)}
  r(-6,-11+z+b,12,8,O);r(-5,-11+z+b,10,7,c);r(2,-11+z+b,3,7,d);r(-2,-9+z+b,3,3,'#fff4d6');
- if(work){r(-9,-8+z+(st?-1:0),3,3,c);r(6,-8+z+(st?0:-1),3,3,d)}else{r(-8,-10+z+b,2,5,c);r(6,-10+z+b,2,5,d)}
+ if(cheer){r(-10,-18+z-st,2,10,c);r(8,-18+z-(1-st),2,10,d)}else if(work){r(-9,-8+z+(st?-1:0),3,3,c);r(6,-8+z+(st?0:-1),3,3,d)}else{r(-8,-10+z+b,2,5,c);r(6,-10+z+b,2,5,d)}
  r(-8,-22+z+b,16,12,O);r(-7,-21+z+b,14,10,c);r(-7,-21+z+b,14,1,l);r(5,-21+z+b,2,10,d);
  const f=look<0?-6:-4;r(f,-19+z+b,10,7,'#1d1a2b');const e='#a9ffe3';
- if(blink){r(f+2,-15+z+b,2,1,e);r(f+6,-15+z+b,2,1,e)}else{r(f+2,-17+z+b,2,3,e);r(f+6,-17+z+b,2,3,e)}
+ if(cheer){for(const k of[f+1,f+6]){r(k,-15+z+b,1,1,e);r(k+1,-16+z+b,1,1,e);r(k+2,-15+z+b,1,1,e)}}else if(blink){r(f+2,-15+z+b,2,1,e);r(f+6,-15+z+b,2,1,e)}else{r(f+2,-17+z+b,2,3,e);r(f+6,-17+z+b,2,3,e)}
  r(-11,-23+z+b,22,2,'#8b5d24');r(-9,-25+z+b,18,2,'#d8a14a');r(-6,-27+z+b,12,2,'#e9b863');r(-3,-29+z+b,6,2,'#f6d08a');r(3,-25+z+b,6,2,'#b27a30')}
 function shade(c,k){const n=parseInt(c.slice(1),16);return'#'+[n>>16,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,'0')).join('')}
 function botFace(c){const k=document.createElement('canvas');k.width=24;k.height=30;pixelBot(k.getContext('2d'),12,30,c);return k.toDataURL()}
@@ -87,8 +87,12 @@ function Office({canvas,colors,still,onmove}){
  const busy=new Set();let raf=0,last=0,T=0;
  const CHAT=[['Kape muna?','Sige, libre mo!'],['Merienda na ba?','Banana cue, tara.'],['Ang ganda ng kwento kanina.','Naiyak nga ako.'],['Kanta tayo mamaya?','Ako sa My Way.'],['May bago bang video?','Hintay lang tayo.'],['Ang lakas ng ulan.','Buti nasa loob tayo.']];
  const goTo=(b,p,home)=>{const q=path([b.x,b.y],p);if(q){b.path=q;b.home=home;b.sit=false}else b.until=T+9};
+ let partyEnd=0,bits=[];const glad=b=>T<partyEnd&&!busy.has(b.id);
  const say=(b,t,s)=>{b.say=t;b.sayEnd=T+s};
- function tick(dt){T+=dt;for(const b of bots){if(b.say&&T>b.sayEnd)b.say=null;
+ /* everyone who is not working stops, cheers and jumps for about three seconds, and the ones in view speak; false when the office is not on screen */
+ function party(words,seen=()=>true){if(!raf)return false;partyEnd=T+3.4;bits=still?[]:Array.from({length:90},(_,i)=>({x:Math.random()*OW,y:Math.random()*OH*1.3-OH*.6,v:95+Math.random()*70,w:Math.random()*6,c:['#f0563c','#f2b63d','#5fd38a','#5a8cf0','#ef5f96','#fdf8ea'][i%6]}));
+  bots.filter(glad).sort(()=>Math.random()-.5).sort((a,b)=>seen(b.id)-seen(a.id)).slice(0,words.length).forEach((b,i)=>say(b,words[i],3.2));return true}
+ function tick(dt){T+=dt;if(T<partyEnd+1.5)for(const p of bits)p.y+=p.v*dt;else bits=[];for(const b of bots){if(b.say&&T>b.sayEnd)b.say=null;if(glad(b)){b.until=Math.max(b.until,partyEnd+2);continue}
    if(busy.has(b.id)&&!b.home&&!b.path.length||busy.has(b.id)&&!b.home)goTo(b,HOME[b.id],true);
    if(b.path.length){const[p,q]=b.path[0],dx=p-b.x,dy=q-b.y,l=Math.hypot(dx,dy),s=dt*(busy.has(b.id)?4.2:1.9);b.look=dx-dy<0?-1:1;if(l<=s){b.x=p;b.y=q;b.path.shift();if(!b.path.length)b.until=T+(b.home?14+Math.random()*22:6+Math.random()*9)}else{b.x+=dx/l*s;b.y+=dy/l*s}continue}
    if(still||busy.has(b.id))continue;
@@ -96,11 +100,12 @@ function Office({canvas,colors,still,onmove}){
    if(T>b.until){b.chat=false;if(b.home&&bots.filter(o=>!o.home).length<4){const s=SPOTS.filter(s=>!bots.some(o=>Math.hypot((o.path.at(-1)||[o.x])[0]-s[0],(o.path.at(-1)||[0,o.y])[1]-s[1])<.8));goTo(b,s[Math.floor(Math.random()*s.length)],false)}else if(!b.home)goTo(b,HOME[b.id],true);else b.until=T+8}}}
  function paint(){out.clearRect(0,0,OW,OH);out.drawImage(bg,0,0);
   const all=things.concat(bots.map(b=>({b,k:b.x+b.y}))).sort((a,b)=>a.k-b.k);
-  for(const o of all){if(o.im){out.drawImage(o.im,o.sx,o.sy);continue}const b=o.b,[x,y]=P(b.x,b.y),sit=b.home&&!b.path.length,w=sit&&busy.has(b.id);
+  for(const o of all){if(o.im){out.drawImage(o.im,o.sx,o.sy);continue}const b=o.b,[x,y]=P(b.x,b.y),fun=glad(b),sit=b.home&&!b.path.length&&!fun,w=sit&&busy.has(b.id),up=fun&&!still?Math.round(Math.abs(Math.sin(T*7+b.i*.8))*9):0;
    if(!sit){out.fillStyle='rgba(20,10,30,.35)';out.fillRect(Math.round(x)-8,Math.round(y)-1,16,3);out.fillRect(Math.round(x)-6,Math.round(y)-2,12,5)}
-   pixelBot(out,x,y-(sit?3:0),b.c,{t:T+b.i*.3,walk:!!b.path.length,sit,work:w,look:b.look,blink:(T+b.i*1.3)%3.6<.14});
+   pixelBot(out,x,y-(sit?3:0)-up,b.c,{t:T+b.i*.3,cheer:fun,walk:!!b.path.length&&!fun,sit,work:w,look:b.look,blink:(T+b.i*1.3)%3.6<.14});
    if(w){out.fillStyle=Math.floor(T*5)%2?'#a9ffe3':'#7fd4ff';for(let i=0;i<3;i++)if(Math.floor(T*4)%4>i)out.fillRect(Math.round(x)-5+i*4,Math.round(y)-38,2,2)}}
+  for(const p of bits){out.fillStyle=p.c;out.fillRect(Math.round(p.x+Math.sin(T*3+p.w)*4),Math.round(p.y),3,Math.floor(T*6+p.w)%2?3:2)}
   onmove(bots.map(b=>{const[x,y]=P(b.x,b.y);return{id:b.id,x:x/OW,y:y/OH,top:(y-33)/OH,say:b.say}}))}
  function loop(n){raf=requestAnimationFrame(loop);if(n-last<66)return;const dt=Math.min(.2,(n-last)/1000);last=n;tick(dt);paint()}
- paint();return{bots,path,HOME,SPOTS,work(ids){busy.clear();ids.forEach(i=>busy.add(i));if(!raf)paint()},start(){if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}},stop(){cancelAnimationFrame(raf);raf=0},step(s){for(let i=0;i<s*10;i++)tick(.1);paint()}}
+ paint();return{bots,path,HOME,SPOTS,party,work(ids){busy.clear();ids.forEach(i=>busy.add(i));if(!raf)paint()},start(){if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}},stop(){cancelAnimationFrame(raf);raf=0},step(s){for(let i=0;i<s*10;i++)tick(.1);paint()}}
 }
