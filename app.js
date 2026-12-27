@@ -76,16 +76,19 @@ const why=e=>e?.say||COPY[e?.code]||'Something went wrong. Try again.';
 const need=()=>{if(!sample)throw{say:'The bots can write only when the app is open inside Claude.'}};
 const parse=t=>JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
 const POST=()=>`"post": {"caption": "one or two short Taglish sentences that hook the viewer and invite a comment, no hashtags in it", "tags": "5 to 8 hashtags separated by spaces"}${S.rules?'\nThe owner\'s caption rules: '+S.rules:''}`;
-async function writeStory(ask,signal){need();
+/* a recorded voice reads about 15 letters a second, faster than the engine's own guess, which is for videos with no voice */
+const PACE=15,spoken=(st,e,voice)=>voice?st.scenes.flatMap(s=>s.lines).map(l=>l.say).join(' ').length/PACE:e.duration;
+async function writeStory(ask,signal,secs=0,voice=true){need();
  const turns=[{role:'user',content:`You write short 2D story cartoons for TikTok, Reels and Shorts. Follow these rules.\n\n${SKILL_RULES}\n\nThe page can only read plain data, so reply with only the story.json object, on as few lines as you can, and nothing else. First decide, for every line, what the viewer must see: the object and its real size, the body position and the place. Leave out fields that keep their default. Add one more top-level field:\n${POST()}\n\nIf the topic is factual, use only facts you are sure of. You cannot look anything up.\nHere is a short example of the shape, much shorter than what you should write:\n${JSON.stringify(EXAMPLE_STORY)}\n\n${ask}`}];
- let good=null;for(let go=0;;go++){
-  const r=await sample(turns,{signal,cache:false,onText:({text})=>{const n=(text.match(/"say"/g)||[]).length;stage('write',good?'Matching the pictures to the words':go?'Fixing the scenes':n?`Writing the story, line ${n}`:'Thinking of a story',Math.min(.95,n/28))}});
-  let story,errs,look=[];try{story=parse(r.text);if(!story.cast||!story.scenes?.length)throw 0;({errors:errs,look}=storyEngine(story))}catch{errs=['The reply was not one complete JSON object. Send the whole story again, shorter if needed.']}
+ let good=null,grew=false,looked=false;const last=secs>90?3:2;for(let go=0;;go++){
+  const r=await sample(turns,{signal,cache:false,onText:({text})=>{const n=(text.match(/"say"/g)||[]).length;stage('write',looked?'Matching the pictures to the words':grew?'Making the story longer':go?'Fixing the scenes':n?`Writing the story, line ${n}`:'Thinking of a story',Math.min(.95,n/(secs?secs/2.4:28)))}});
+  let story,errs,look=[],took=0;try{story=parse(r.text);if(!story.cast||!story.scenes?.length)throw 0;const e=storyEngine(story);({errors:errs,look}=e);if(!errs.length)took=spoken(story,e,voice)}catch{errs=['The reply was not one complete JSON object. Send the whole story again'+(secs?', with the same number of lines but only the fields it needs.':', shorter if needed.')]}
   const done=s=>{const post=s.post||{};delete s.post;return{story:s,post}};
-  if(!errs.length&&(good||go==2||!look.length))return done(story);
-  if(go==2&&good)return done(good);
-  if(!errs.length){good=story;turns.push({role:'assistant',content:r.text},{role:'user',content:'Every scene works, but these lines name something the picture does not show. Show each one, unless the line only mentions it. Change nothing else, and send the whole JSON only:\n- '+look.slice(0,20).join('\n- ')});continue}
-  if(go==2)throw{say:'The story came back with scenes that do not work. Press Generate to try again.'};
+  if(!errs.length&&secs&&!grew&&took<secs*.9){grew=true;good=story;turns.push({role:'assistant',content:r.text},{role:'user',content:`Every scene works, but this story lasts only about ${Math.round(took)} seconds and it must last ${secs}. Add about ${Math.ceil((secs-took)/(voice?2.4:2.8))} more lines, in new scenes where something new happens before the ending. Do not pad or repeat. Send the whole longer story as JSON only.`});continue}
+  if(!errs.length&&(looked||go>=last||!look.length))return done(story);
+  if(go>=last&&good)return done(good);
+  if(!errs.length){good=story;looked=true;turns.push({role:'assistant',content:r.text},{role:'user',content:'Every scene works, but these lines name something the picture does not show. Show each one, unless the line only mentions it. Change nothing else, and send the whole JSON only:\n- '+look.slice(0,20).join('\n- ')});continue}
+  if(go>=last)throw{say:'The story came back with scenes that do not work. Press Generate to try again.'};
   turns.push({role:'assistant',content:r.text},{role:'user',content:'The checker found these mistakes. Fix them and send the whole corrected JSON only:\n- '+errs.slice(0,40).join('\n- ')})}}
 
 /* ---------- the run: write, film, keep, caption, schedule ---------- */
@@ -106,9 +109,10 @@ async function filmInto(id,signal){const v=V.get(id),e=storyEngine(JSON.parse(v.
 $('gen').onclick=()=>{const topic=$('topic').value.trim();if(!topic){toast('Type a story topic first.');$('topic').focus();return}
  $('dlg').close();
  run(async sig=>{stage('write','Thinking of a story',0);const secs=+$('secs').value;
-  const{story,post}=await writeStory(`Write a new story of about ${secs} seconds, ${Math.round(secs*.42)} to ${Math.round(secs*.5)} lines.${$('mood').value?' Mood: '+$('mood').value.toLowerCase()+'.':''}\nTopic, or the person's own script (then keep their words):\n${topic}`,sig);
+  const voice=$('withvoice').checked&&!!mcp,own=topic.length>250,n=secs/(voice?2.4:2.8);
+  const{story,post}=await writeStory(`Write a new story that lasts ${secs} seconds: ${Math.round(n)} to ${Math.round(n*1.12)} lines of about 36 letters each, in ${Math.max(3,Math.round(secs/8))} or more scenes. This length wins over any other length in the rules. ${secs>90?'Fill it with more events and turns, not with slower telling. ':''}If the person gives their own script, its length wins.${$('mood').value?' Mood: '+$('mood').value.toLowerCase()+'.':''}\nTopic, or the person's own script (then keep their words):\n${topic}`,sig,own?0:secs,voice);
   const id=nid();await save({id,created:Date.now(),source:'story',topic,title:String(story.title||topic).slice(0,90),story:JSON.stringify(story),caption:String(post.caption||''),tags:String(post.tags||''),slot:null,posted:false,file:null,thumb:null,stale:true});
-  log('generate',`Finished the story "${V.get(id).title}", ${story.scenes.length} scenes.`);log('caption',`Caption ready for "${V.get(id).title}".`);openVideo(id);$('topic').value='';keepDraft();let vbad=null;if($('withvoice').checked&&mcp)try{await makeVoice(id,sig);vbad=await addVoice(id,sig)}catch(e){if(e?.code=='cancelled')throw e;vbad=why(e);log('film',vbad)}await filmInto(id,sig);openVideo(id);toast(vbad||'Your video is filmed, captioned and scheduled.');if(!$('dlg').open)go('film')})};
+  log('generate',`Finished the story "${V.get(id).title}", ${story.scenes.length} scenes.`);const took=Math.round(spoken(story,storyEngine(story),voice));if(!own&&took<secs*.9)log('check',`"${V.get(id).title}" came out about ${took} seconds, shorter than the ${secs} you chose.`);log('caption',`Caption ready for "${V.get(id).title}".`);openVideo(id);$('topic').value='';keepDraft();let vbad=null;if($('withvoice').checked&&mcp)try{await makeVoice(id,sig);vbad=await addVoice(id,sig)}catch(e){if(e?.code=='cancelled')throw e;vbad=why(e);log('film',vbad)}await filmInto(id,sig);openVideo(id);toast(vbad||'Your video is filmed, captioned and scheduled.');if(!$('dlg').open)go('film')})};
 $('stop').onclick=()=>{job?.abort();$('stop').disabled=true};
 $('film').onclick=()=>run(async sig=>{const id=cur;await filmInto(id,sig);openVideo(id)});
 /* voice: ElevenLabs reads the story and returns word times. The page cannot fetch the MP3, so ElevenLabs' own sandbox makes a small copy and prints it
@@ -141,12 +145,15 @@ const elWhy=e=>e?.say||e?.code=='cancelled'?e:/out of credits|quota/i.test(e?.me
 async function makeVoice(id,signal){if(!mcp)throw{say:'ElevenLabs works only when the app is open inside Claude.'};
  const v=V.get(id),st=JSON.parse(v.story),who=$('voice').value;stage('voice','Recording the voice',.2);
  try{let r=reply(await mcp.callTool(EL,'creative_generate_speech',{prompt:say(st).map(l=>l.say).join(' '),model_id:$('model').value,voice_id:who,generations_count:1},{signal})),got=null;
-  for(let i=0;i<30&&!got;i++){await wait(Math.max(3,r.poll_after_seconds||3)*1000);if(signal.aborted)throw{code:'cancelled'};stage('voice','Recording the voice',Math.min(.9,.3+i*.06));const s=reply(await mcp.callTool(EL,'creative_get_flow_run_status',{flow_id:r.flow_id,session_ids:r.session_ids},{signal,cache:false}));if(s.has_failures)throw{say:'ElevenLabs could not record this story. Try the other voice.'};if(s.all_completed)got=s.media?.find(m=>m.kind=='audio')||{}}
+  for(let i=0;i<60&&!got;i++){await wait(Math.max(3,r.poll_after_seconds||3)*1000);if(signal.aborted)throw{code:'cancelled'};stage('voice','Recording the voice',Math.min(.9,.3+i*.06));const s=reply(await mcp.callTool(EL,'creative_get_flow_run_status',{flow_id:r.flow_id,session_ids:r.session_ids},{signal,cache:false}));if(s.has_failures)throw{say:'ElevenLabs could not record this story. Try the other voice.'};if(s.all_completed)got=s.media?.find(m=>m.kind=='audio')||{}}
   const link=got?.master_url||got?.url;if(!/^https:\/\//.test(link||''))throw{say:'The voice is taking long. Look for it in your ElevenLabs history, then add the MP3 here.'};
   voices.delete(id);const now=V.get(id);await save({...now,story:JSON.stringify(align(JSON.parse(now.story),got.words,got.duration_secs)),timed:got.duration_secs,vlink:link,sound:false,stale:true,verr:null});log('film',`Voice recorded for "${v.title}", ${Math.round(got.duration_secs)} seconds.`)}catch(e){const w=elWhy(e);if(w?.say&&V.get(id))await save({...V.get(id),verr:w.say});throw w}}
 $('mkvoice').onclick=()=>{const id=cur;run(async sig=>{const v=V.get(id);if(v.sound||!genId(v))await makeVoice(id,sig);const bad=await addVoice(id,sig);openVideo(id);if(bad)return toast(bad);await filmInto(id,sig);openVideo(id);toast('Done. Your video has sound.')}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)})};
 try{$('model').value=localStorage.getItem('alagad-model')||'eleven_v4'}catch{}if(!$('model').value)$('model').value='eleven_v4';
-$('model').onchange=()=>{try{localStorage.setItem('alagad-model',$('model').value)}catch{}render()};
+const genCost=()=>$('gcost').textContent=Math.round(+$('secs').value*PACE*($('model').value=='eleven_v4'?1:.5)/50)*50;
+$('model').onchange=()=>{try{localStorage.setItem('alagad-model',$('model').value)}catch{}genCost();render()};
+$('secs').onchange=()=>{try{localStorage.setItem('alagad-secs',$('secs').value)}catch{}genCost()};
+try{const n=localStorage.getItem('alagad-secs');if([...$('secs').options].some(o=>o.value==n))$('secs').value=n}catch{}genCost();
 $('addvoice').onclick=()=>$('vfile').click();
 $('vfile').onchange=async e=>{const f=e.target.files[0],id=cur;e.target.value='';if(!f||!V.get(id))return;let b;try{b=await decode(f)}catch{return toast('That file is not a sound file the app can read.')}
  run(async sig=>{const v=V.get(id);voices.set(id,b);let st=JSON.parse(v.story);if(!v.timed||Math.abs(v.timed-b.duration)>1)st=fit(st,b.duration);await save({...v,story:JSON.stringify(st),timed:b.duration,sound:true,stale:true,verr:null});openVideo(id);await filmInto(id,sig);openVideo(id);log('film',`"${v.title}" now has a voice.`);toast('Done. Your video has sound.')}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)})};
