@@ -696,7 +696,8 @@ DECOR.party=DECOR.birthday;
 /* stage.js: turns story.json into a timeline and draws any moment of it: camera, moves, handoffs, transitions, captions */
 const TL=[];let DUR=0,MODERN=false;
 const OUTDOOR=[...OUT,'city','plain'];
-function chunk(s){const w=s.split(/\s+/),o=[];let c='';for(const x of w){const n=c?c+' '+x:x;if(c&&(n.length>17||c.split(' ').length>=3||/[.!?,…]["”]?$/.test(c))){o.push(c);c=x}else c=n}if(c)o.push(c);for(let i=o.length-1;i>0;i--)if((o[i].length<7||o[i-1].length<7)&&(o[i-1]+o[i]).length<20&&!/[.!?]$/.test(o[i-1]))o.splice(i-1,2,o[i-1]+' '+o[i]);return o}
+function chunk(s){s=s.trim();if(s.length<=46)return s?[s]:[];const w=s.split(/\s+/);let b=1,best=1e9,n=0;w.slice(0,-1).forEach((x,i)=>{n+=x.length+1;const c=Math.abs(n-s.length/2)-(/[,.;:!?…—]["”]?$/.test(x)?9:0);if(c<best){best=c;b=i+1}});return[...chunk(w.slice(0,b).join(' ')),...chunk(w.slice(b).join(' '))]}
+function rows(s){if(s.length<=20)return[s];const w=s.split(' ');if(w.length<2)return[s];let b=1,best=1e9;for(let i=1;i<w.length;i++){const m=Math.max(w.slice(0,i).join(' ').length,w.slice(i).join(' ').length);if(m<best){best=m;b=i}}return[w.slice(0,b).join(' '),w.slice(b).join(' ')]}
 const seen=p=>p.x>-150&&p.x<870,szOf=(id,p)=>sizeOf(STORY.cast[id])*(p.scale||1),copy=x=>JSON.parse(JSON.stringify(x));
 const walkTime=(a,b,d)=>{const dist=Math.abs(a.x-b.x);return dist<5?0:Math.min(d,Math.max(.4,dist/(b.run||/run/.test(b.pose||'')?620:330)))};
 // people whose "face" was never given look at whoever is nearest
@@ -715,7 +716,7 @@ function build(){let t=0,lastCam='';MODERN=STORY.autocam??Object.values(STORY.ca
    if(l.give){const{from,to,what}=l.give,a=st[from],b=st[to];if(a&&b){const item=what||a.hold,dir=Math.sign(b.x-a.x)||1,keep=(l.set||{})[to]||{};a.hold=item;a.pose=b.pose='give';b.hold=null;a.face=dir;b.face=-dir;a._free=b._free=false;prev[from].hold=item;
      const wt=Math.max(walkTime(prev[from],a,d),walkTime(prev[to],b,d)),ta=t+Math.min(d-.5,wt+Math.min(.75,d*.35));pass={from,to,item,ta,tb:ta+.32};after=()=>{a.hold=null;a.pose='stand';b.hold=item;b.pose=keep.pose||'hold'}}}
    faceAuto(st);
-   const ch=chunk(l.say),tot=ch.reduce((a,c)=>a+c.length+3,0);let q=t;const sp=d-.12;
+   const ch=chunk(l.say),tot=ch.reduce((a,c)=>a+c.length+3,0);let q=t;const sp=l.spoken?Math.min(l.spoken,d):d-.12;
    const caps=ch.map(c=>{const e=q+sp*(c.length+3)/tot,r=[q,e,c];q=e;return r});if(caps.length)caps[caps.length-1][1]=t+d;
    const cam=l.cam||s.cam||(MODERN?autoCam(l,li,st,prev,lastCam,s):'wide');lastCam=cam;
    TL.push({s,si,li,t0:t,t1:t+d,l,caps,prev,st:copy(st),cam,pass});t+=d});
@@ -744,7 +745,7 @@ function camera(k,f){const u=(f-k.s0)/(k.s1-k.s0),mv=k.l.move||(k.si%2?'out':'in
 
 /* ---------- one moment ---------- */
 function actor(k,id,i,f){const c=STORY.cast[id],a=k.prev[id]||k.st[id],b={...k.st[id]},d=k.t1-k.t0,md=walkTime(a,b,d),u=md?cl((f-k.t0)/md):1,mv=u<1&&md>0,x=L(a.x,b.x,u),sz=szOf(id,b);
- const talk=k.l.who==id&&f<k.t1-.15,m={seed:i*1.7+1,talk,walk:0},P0=k.pass;let passing=false;
+ const talk=k.l.who==id&&f<(k.l.spoken?k.t0+k.l.spoken:k.t1-.15),m={seed:i*1.7+1,talk,walk:0},P0=k.pass;let passing=false;
  if(P0&&(P0.from==id||P0.to==id)){if(f>=P0.ta&&f<P0.tb)passing=true;if(f>=P0.tb)b.hold=P0.to==id?P0.item:null;else if(P0.to==id)b.hold=null}
  let s=b,r;
  if(mv){const dir=Math.sign(b.x-a.x),v=Math.abs(b.x-a.x)/md/sz;s={...b,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
@@ -779,7 +780,7 @@ function frame(f){f=cl(f,0,DUR-.001);const k=TL.find(x=>f<x.t1)||TL[TL.length-1]
  if(k.si>0||kind(s)=='fade'){if(inn<1){if(kind(s)=='fade')dark=1-inn;if(kind(s)=='wipe')o+=P(`M${n1(L(-60,820,ez(inn)))} -20H1700V1300H${n1(L(-160,720,ez(inn)))}z`,STORY.accent||'#f2c94c');if(kind(s)=='iris')o+=`<path fill-rule="evenodd" d="M-10 -10H730V1290H-10zM360 640m${n1(-820*ez(inn))} 0a${n1(820*ez(inn))} ${n1(820*ez(inn))} 0 1 0 ${n1(1640*ez(inn))} 0a${n1(820*ez(inn))} ${n1(820*ez(inn))} 0 1 0 ${n1(-1640*ez(inn))} 0z"/>`}}
  if(nx&&outT<1&&MODERN){if(kind(nx)=='fade')dark=Math.max(dark,1-outT);if(kind(nx)=='wipe')o+=P(`M-900 -20H${n1(L(820,-60,cl(outT)))}L${n1(L(720,-160,cl(outT)))} 1300H-900z`,STORY.accent||'#f2c94c');if(kind(nx)=='iris'){const q=n1(820*cl(outT));o+=`<path fill-rule="evenodd" d="M-10 -10H730V1290H-10zM360 640m${-q} 0a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0z"/>`}}
  dark=Math.max(dark,cl((f-(DUR-.5))/.5));if(dark>0)o+=R(0,0,W,H,'#000',0,`opacity="${dark.toFixed(2)}"`);
- const c=k.caps.find(c=>f<c[1]);if(c&&f<TL[TL.length-1].t1){const p=1+.12*Math.exp(-(f-c[0])*16),fs=Math.min(c[2].length>19?48:58,n1(660/(c[2].length*.56)));o+=`<g id="cap" transform="translate(360 ${STORY.captionY||1110}) scale(${p.toFixed(3)})">${T(0,0,fs,c[2],'#fff',`stroke="#0b0b0b" stroke-width="13" stroke-linejoin="round" paint-order="stroke"`)}</g>`}
+ const c=k.caps.find(c=>f<c[1]);if(c&&f<TL[TL.length-1].t1){const p=1+.06*Math.exp(-(f-c[0])*16),rw=rows(c[2]),fs=Math.min(rw.length>1?52:58,n1(650/(Math.max(...rw.map(x=>x.length))*.56)));o+=`<g id="cap" transform="translate(360 ${STORY.captionY||1110}) scale(${p.toFixed(3)})">${rw.map((x,i)=>T(0,n1((i-(rw.length-1)/2)*fs*1.14),fs,x,'#fff',`stroke="#0b0b0b" stroke-width="13" stroke-linejoin="round" paint-order="stroke"`)).join('')}</g>`}
  put('top',o);return k}
 
 /* checks.js: what stops the film (check), what needs a second look (look), who wears what (wardrobe),

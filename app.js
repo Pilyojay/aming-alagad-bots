@@ -113,8 +113,10 @@ async function run(fn){if(job)return;const ctl=job=new AbortController();$('gerr
  job=null;for(const b in talk)delete talk[b];$('prog').hidden=true;render();draw()}
 async function keep(blob,name){if(!assets)return null;try{return(await assets.upload(blob)).id}catch(e){if(e?.code=='store_unavailable'){await wait(1500);return(await assets.upload(blob)).id}throw{say:e?.code=='quota_or_state'?'The app is out of storage. Delete old videos, then press Film again.':e?.code=='too_large'?'That video is over 32 MB, so the app cannot keep it.':'The video could not be saved. Press Film again.'}}}
 const local_files=new Map();
-async function filmInto(id,signal){const v=V.get(id),e=storyEngine(JSON.parse(v.story)),from=v.story;stage('film','Filming',0);
+async function filmInto(id,signal){let v=V.get(id);stage('film','Filming',0);
  const voice=v.sound?await getVoice(v).catch(()=>null):null;if(v.sound&&!voice)throw{say:'The voice file is missing. Add it again in the Film Bot panel.'};
+ const st=JSON.parse(v.story);if(voice&&!heard(st)){stage('film','Matching the subtitles to the voice',0);await wait(30);if(sync(st,voice)){v={...V.get(id),story:JSON.stringify(st),timed:voice.duration};await save(v)}else log('check',`The app could not hear the pauses in the voice of "${v.title}", so its subtitles may be a little off.`)}
+ const e=storyEngine(st),from=v.story;
  const f=await filmStory(e,signal,k=>stage('film',`Filming${voice?' with voice':''}, ${Math.round(k*100)}%`,k),voice);local_files.set(id,f.blob);
  stage('keep','Putting the video away',1);const old=[v.file,v.thumb],file=await keep(f.blob),thumb=await keep(f.thumb);const n=V.get(id);if(!n)return;
  await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from,vp9:!f.h264,sndok:true,slot:n.slot||nextSlot()});
@@ -133,9 +135,31 @@ $('film').onclick=()=>run(async sig=>{const id=cur;await filmInto(id,sig);openVi
    as text, 14 bits a letter, which the page turns back into sound. One call returns at most 8,000 letters on each of stdout and stderr. */
 const EL='Elevenlabs MCP',voices=new Map(),say=st=>st.scenes.flatMap(s=>s.lines),words=t=>t.trim().split(/\s+/).length;
 async function getVoice(v){if(!voices.has(v.id))voices.set(v.id,await decode(await getFile(v)));return voices.get(v.id)}
-const noVoice=st=>{say(st).forEach(l=>delete l.d);return{story:JSON.stringify(st),sound:false,timed:0,vlink:null,verr:null}};
-function fit(st,secs){say(st).forEach(l=>delete l.d);const e=storyEngine(st),k=secs/(e.duration-.6);say(st).forEach((l,i)=>l.d=+((e.lines[i][1]-e.lines[i][0])*k).toFixed(3));return st}
-function align(st,ws,secs){const L=say(st);if(!ws?.length||L.reduce((n,l)=>n+words(l.say),0)!=ws.length)return fit(st,secs);let i=0;const at=L.map(l=>{const t=ws[i].start;i+=words(l.say);return t});at[0]=0;L.forEach((l,j)=>l.d=+Math.max(.3,(at[j+1]??secs)-at[j]).toFixed(3));return st}
+const noVoice=st=>{say(st).forEach(l=>{delete l.d;delete l.spoken});return{story:JSON.stringify(st),sound:false,timed:0,vlink:null,verr:null}};
+function fit(st,secs){say(st).forEach(l=>{delete l.d;delete l.spoken});const e=storyEngine(st),k=secs/(e.duration-.6);say(st).forEach((l,i)=>l.d=+((e.lines[i][1]-e.lines[i][0])*k).toFixed(3));return st}
+/* ElevenLabs gives no word times for this voice, so find each line in the recording itself: the narrator pauses after every
+   sentence. Pauses and quiet dips are the possible line ends; the best path through them keeps every line near its natural length
+   and prefers real pauses. Returns [start of speech, end of speech] for each line, or null. */
+function hearLines(x,rate,says){const F=Math.round(rate/100),n=Math.floor(x.length/F),db=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=i*F;j<(i+1)*F;j++)s+=x[j]*x[j];db[i]=10*Math.log10(s/F+1e-9)}
+ const sorted=[...db].sort((a,b)=>a-b),loud=sorted[Math.floor(n*.9)],quiet=sorted[Math.floor(n*.03)],cut=Math.max(loud-30,Math.min(quiet+8,loud-18)),on=i=>db[i]>cut;
+ let a=0,z=n-1;while(a<n&&!(on(a)&&on(a+2)))a++;while(z>a&&!on(z))z--;if(z-a<50||says.length<1)return null;
+ const P=[{s:a,e:a,g:0}];for(let i=a;i<z;){if(on(i)){i++;continue}let j=i;while(j<z&&!on(j))j++;if(j-i>=6)P.push({s:i,e:j,g:(j-i)/100});i=j}
+ const sm=i=>(db[i-2]+db[i-1]+db[i]+db[i+1]+db[i+2])/5;for(let i=a+12;i<z-12;i++){let low=sm(i)<loud-9;for(let k=1;low&&k<=10;k++)if(sm(i-k)<sm(i)||sm(i+k)<=sm(i))low=false;if(low&&!P.some(p=>i>=p.s-8&&i<=p.e+8))P.push({s:i,e:i,g:0})}
+ P.sort((p,q)=>p.s-q.s);P.push({s:z+1,e:z+1,g:0});const N=says.length,M=P.length;if(M<N+1)return null;
+ const w=says.map(t=>(t.toLowerCase().normalize('NFD').match(/[aeiou]/g)||[]).length*2+t.replace(/[^a-z0-9]/gi,'').length+(t.match(/\d/g)||[]).length*5+1),com=says.map(t=>(t.slice(0,-1).match(/[,;:.!?…—]/g)||[]).length*.22),sum=v=>v.reduce((p,c)=>p+c,0);
+ let k=(z-a)/100/sum(w)*.85,cutAt=null;
+ for(let go=0;go<3;go++){const C=[],B=[];let prev=new Float64Array(M).fill(Infinity);prev[0]=0;
+  for(let i=0;i<N;i++){const cur=new Float64Array(M).fill(Infinity),from=new Int32Array(M).fill(-1),ex=w[i]*k+com[i],sd=.13*ex+.12,last=i==N-1;
+   for(let q=i+1;q<(last?M:M-1);q++){if(last&&q<M-1)continue;const reward=last?0:P[q].g?-7*Math.min(P[q].g,.4)/.4:5;for(let p=q-1;p>=i;p--){const d=(P[q].s-P[p].e)/100;if(d>ex*2.2+1)break;if(prev[p]==Infinity||d<.15)continue;const r=(d-ex)/sd,c=prev[p]+r*r+reward;if(c<cur[q]){cur[q]=c;from[q]=p}}}
+   B.push(from);prev=cur}
+  if(prev[M-1]==Infinity)return cutAt;let q=M-1;const at=[];for(let i=N-1;i>=0;i--){const p=B[i][q];at.unshift([P[p].e/100,P[q].s/100,P[q].g]);q=p}
+  cutAt=at;k=(sum(at.map(v=>v[1]-v[0]))-sum(com))/sum(w)}
+ return cutAt}
+const heard=st=>say(st).every(l=>l.spoken);
+/* set every line from the recording: it starts just before its first word. Left as it was if the pauses do not fit the script. */
+function sync(st,buf){const L=say(st),x=buf.getChannelData(0),at=hearLines(x,buf.sampleRate,L.map(l=>l.say)),n=L.length;if(!at||at.slice(0,-1).filter(v=>v[2]).length<(n-1)*.8)return false;
+ const t=at.map((v,i)=>i?Math.max(0,v[0]-.06):0);L.forEach((l,i)=>{l.d=+((t[i+1]??buf.duration)-t[i]).toFixed(3);l.spoken=+(at[i][1]-t[i]).toFixed(3)});return true}
+function align(st,ws,secs){const L=say(st);if(!ws?.length||L.reduce((n,l)=>n+words(l.say),0)!=ws.length)return fit(st,secs);let i=0;const at=L.map(l=>{delete l.spoken;const t=ws[i].start;i+=words(l.say);return t});at[0]=0;L.forEach((l,j)=>l.d=+Math.max(.3,(at[j+1]??secs)-at[j]).toFixed(3));return st}
 const reply=(r,ok=j=>j.session_ids||j.media)=>{const p=r.payload;if(p&&typeof p=='object'&&ok(p))return p;for(const c of r.content||[])if(c.type=='text')try{const j=JSON.parse(c.text);if(ok(j))return j}catch{}throw{say:'ElevenLabs sent an answer the app could not read. Check your ElevenLabs history before trying again.'}};
 const PART=14000,genId=v=>v?.vlink?.match(/\/content_generation\/[^/]+\/([A-Za-z0-9]+)\//)?.[1];
 function unpack(t,n){const o=new Uint8Array(n);let b=0,k=0,i=0;for(const c of t){const x=c.charCodeAt(0)-0x4e00;if(x<0||x>16383)throw 0;b=b<<14|x;k+=14;while(k>=8&&i<n){k-=8;o[i++]=b>>k&255}b&=(1<<k)-1}if(i<n)throw 0;return o}
@@ -233,7 +257,7 @@ function morph(a,b){ // patch in place, so a field being typed in is never rebui
 function put(id,html){const t=document.createElement('template');t.innerHTML=html;t.content.querySelectorAll('[data-v]').forEach(e=>e.type=='checkbox'?e.checked=e.dataset.v=='1':e.value=e.dataset.v);morph($(id),t.content)}
 const thumb=v=>v.thumb?`<img class="th" alt="" src="${esc(fileURL(v.thumb))}">`:'<span class="th"></span>';
 const hasFile=v=>!!v.file;
-function issues(){const o=[],now=Date.now();for(const v of open()){if(v.source=='story'&&!v.file)o.push([v,'is not filmed yet','story','Open']);else if(v.stale)o.push([v,'was changed after filming','story','Open']);if(v.vlink&&!v.sound)o.push([v,'has a voice waiting to be added','story','Add it']);if(!v.caption)o.push([v,'has no caption','caption','Write it']);if(!v.slot)o.push([v,'has no posting time','schedule','Set a time']);else if(v.slot<now)o.push([v,`was due ${when(v.slot)}`,'post','Hand off'])}
+function issues(){const o=[],now=Date.now();for(const v of open()){if(v.source=='story'&&!v.file)o.push([v,'is not filmed yet','story','Open']);else if(v.stale)o.push([v,'was changed after filming','story','Open']);if(v.source=='story'&&v.file&&v.sound&&!v.stale&&!heard(JSON.parse(v.story)))o.push([v,'has subtitles that do not follow the voice. Film it again to fix that, free','story','Open']);if(v.vlink&&!v.sound)o.push([v,'has a voice waiting to be added','story','Add it']);if(!v.caption)o.push([v,'has no caption','caption','Write it']);if(!v.slot)o.push([v,'has no posting time','schedule','Set a time']);else if(v.slot<now)o.push([v,`was due ${when(v.slot)}`,'post','Hand off'])}
  const used=new Set(open().map(v=>v.slot)),gap=slotsFrom(3).filter(t=>!used.has(t));return{o,gap}}
 const pl=(n,w)=>`${n} ${w}${n==1?'':'s'}`,cut=(t,n=60)=>t.length>n?t.slice(0,n-1)+'…':t;
 function lines(){const a=open(),st=a.filter(v=>v.source=='story'),up=a.filter(v=>v.source=='upload'),q=issues(),cap=a.filter(v=>v.caption),rd=a.filter(v=>v.caption&&v.slot),n=a.filter(v=>v.slot>Date.now()).sort((x,y)=>x.slot-y.slot)[0];
