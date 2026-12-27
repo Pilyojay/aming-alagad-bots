@@ -78,13 +78,13 @@ summary{cursor:pointer;font-weight:600;padding-block:10px}
  <label for="topic">Story topic, or your own script<textarea id="topic" rows="3" placeholder="Halimbawa: ang tindera na laging sobra ang sukli"></textarea></label>
  <div class="row"><label for="mood">Mood<select id="mood"><option value="">Fit the topic</option><option>Funny</option><option>Touching</option><option>Scary</option><option>Inspiring</option></select></label>
  <label for="secs">Length<select id="secs"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="90">90 seconds</option></select></label></div>
- <label class="tick"><input type="checkbox" id="withvoice" checked>Record an ElevenLabs voice (about 14 credits a second)</label>
+ <label class="tick"><input type="checkbox" id="withvoice" checked>Record an ElevenLabs voice (about 14 credits a second, or 7 with the simpler quality in the Film Bot panel)</label>
  <div class="row"><button class="b go" id="gen">Generate video</button></div><p class="s">The bots write it with your pinoy story skill, film it, caption it and pick a time.</p>
  <details><summary>Make it in a Claude chat instead</summary><div class="col"><p class="s">In a chat, Claude runs your full pinoy story skill and checks a picture of every line before filming. It is slower, but better for an important video. You can then give the MP4 to the Loader Bot.</p><div class="row"><button class="b" id="copyskill">Copy prompt for Claude</button></div></div></details>
 </section>
 <section id="p-film"><div class="gen"><div class="col"><h3 id="pinfo"></h3>
  <div id="edit" class="col"><div class="row"><button class="b" id="film">Film again</button><button class="b" id="dl">Download MP4</button><button class="b" id="undo" hidden>Undo change</button></div>
-  <div class="col" id="snd"><h3>Voice</h3><p class="s" id="vcost"></p><div class="row"><label for="voice">ElevenLabs voice<select id="voice"><option value="nGQEJmfdSCp6IdIOsyhO">Paolo, friendly</option><option value="dnAENevCsYcH48CLVbqv">Trisha, storyteller</option></select></label></div>
+  <div class="col" id="snd"><h3>Voice</h3><p class="s" id="vcost"></p><div class="row"><label for="voice">ElevenLabs voice<select id="voice"><option value="nGQEJmfdSCp6IdIOsyhO">Paolo, friendly</option><option value="dnAENevCsYcH48CLVbqv">Trisha, storyteller</option></select></label><label for="model">Quality<select id="model"><option value="eleven_v4">Best</option><option value="eleven_flash_v2_5">Simpler, half the credits</option></select></label></div>
    <div class="row"><button class="b" id="mkvoice">Make voice</button><a class="b" id="vlink" target="_blank" rel="noopener" hidden>Download voice MP3</a><button class="b" id="addvoice">Add a voice file</button><input type="file" id="vfile" accept="audio/*,.mp3,.m4a,.wav" hidden></div></div>
   <label for="change">Ask for a change<input id="change" placeholder="Gawing mas nakakatawa ang ending"></label><div class="row"><button class="b" id="rewrite">Change the story</button></div>
   <details><summary>Edit the lines</summary><div id="lines"></div></details></div>
