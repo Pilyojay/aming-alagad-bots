@@ -120,7 +120,7 @@ const WEAR={
 // names from older stories keep working
 const OLD={polo:'polo',shirt:'tee',dress:'dress',skirt:'skirt',barong:'formal_m'};
 
-const HOME=['house','kubo','sala','kitchen','bedroom'],SCHOOL=['classroom','school'],CHURCH=['church','altar'],OUT=['port','terminal','house','kubo','school','street','city','store','market','farm','beach','church','jeepney','court','cemetery'];
+const HOME=['house','kubo','sala','kitchen','bedroom'],SCHOOL=['classroom','school'],CHURCH=['church','altar'],OUT=['jeep_road','doorstep','port','terminal','house','kubo','school','street','city','store','market','farm','beach','church','jeepney','court','cemetery'];
 // job: [what a man wears, what a woman wears, the places where they are at work]. '*' = wears it everywhere but home
 const JOB={
  student:['uniform','uniform',SCHOOL],teacher:['teacher_m','teacher_f',SCHOOL],principal:['formal_m','teacher_f',SCHOOL],
@@ -128,7 +128,7 @@ const JOB={
  farmer:['farmer','farmer',['farm','kubo']],fisherman:['fisherman','fisherman',['beach','port']],
  vendor:['vendor_m','vendor_f',['market','store','street','terminal','beach']],doctor:['doctor','doctor',['hospital']],nurse:['nurse','nurse',['hospital']],
  police:['police','police',['*']],guard:['guard','guard',['*']],soldier:['soldier','soldier',['*']],tanod:['tanod','tanod',['street','store','court','house','kubo']],firefighter:['firefighter','firefighter',['*']],
- construction:['construction','construction',['*']],engineer:['engineer','engineer',['*']],driver:['driver','driver',['jeepney','jeep_in','terminal','street','city','port']],rider:['rider','rider',['*']],
+ construction:['construction','construction',['*']],engineer:['engineer','engineer',['*']],driver:['driver','driver',['jeepney','jeep_in','jeep_drive','jeep_road','terminal','street','city','port']],rider:['rider','rider',['*']],
  office:['office_m','office_f',['office','city']],agent:['agent','agent',['office','city']],lawyer:['suit','office_f',['office','city','stage']],boss:['suit','office_f',['*']],
  cook:['cook','cook',['restaurant','kitchen']],waiter:['waiter','waiter',['restaurant']],maid:['maid','maid',HOME],mechanic:['mechanic','mechanic',['street','terminal','plain']],
  seaman:['seaman','seaman',['port']],kapitan:['kapitan','office_f',['*']],judge:['judge','judge',['office','stage']],athlete:['athlete','athlete',['court']]
@@ -272,21 +272,33 @@ tv:c=>R(-120,-160,240,140,c||'#22262e',8)+R(-108,-148,216,116,'#8fd0ea',3)+R(-36
 fan:c=>R(-50,-14,100,14,'#dfe5ea',6)+R(-7,-160,14,150,'#dfe5ea')+C(0,-210,64,c||'#fff')+[0,120,240].map(a=>`<g transform="rotate(${a} 0 -210)">${E(0,-238,16,28,'#8fc4dd')}</g>`).join('')+C(0,-210,11,'#3b4451'),
 parol:c=>P('M0 -230L32 -142L124 -142L50 -88L78 0L0 -54L-78 0L-50 -88L-124 -142L-32 -142z',c||'#e0402f')+C(0,-112,34,'#f2c94c')+ln('M0 -230V-262','#8a5a34',4)+[-1,1].map(k=>P(`M${k*78} 0l${k*4} 46M${k*78} 0l${k*18} 40M${k*78} 0l${-k*8} 42`,'none','style="stroke:#f2c94c;stroke-width:6"')).join(''),
 balloons:c=>ln('M0 0Q-10 -90 -40 -170M0 0V-200M0 0Q12 -90 46 -176',INK,3)+E(-42,-212,34,42,c||'#e5557c')+E(4,-252,34,42,'#f2c94c')+E(48,-216,34,42,'#4aa3d8'),
+bread:c=>P('M-62 0Q-76 -52 -40 -62Q-20 -74 0 -64Q20 -74 40 -62Q76 -52 62 0z',c||'#d99a4e')+ln('M-30 -52L-22 -30M0 -54V-30M30 -52L22 -30','#a86a2c',5),
+milk:c=>P('M-30 -84H30V0H-30z','#fff')+P('M-30 -84L-16 -112H16L30 -84z',c||'#4aa3d8')+R(-16,-124,32,13,'#fff',2)+R(-30,-50,60,30,c||'#4aa3d8')+T(0,-29,15,'GATAS','#fff','stroke="none"'),
+groceries:c=>G('translate(-22 -84) scale(.62)',PROP.bread())+G('translate(26 -62) scale(.9)',PROP.milk())+P('M-56 -96L-42 -86L-28 -96L-14 -86L0 -96L14 -86L28 -96L42 -86L56 -96V0H-56z',c||'#c99a62'),
+shoes:c=>[-34,34].map(x=>G(`translate(${x} 0)`,P('M-26 -46Q-6 -52 6 -44Q14 -26 30 -20Q36 -14 34 -4H-28z',c||'#2a2224')+R(-29,-7,64,9,'#8a5a34',3)+ln('M-2 -38l10 6M4 -30l10 6','#fff',3.5))).join(''),
+tsinelas:c=>[-32,32].map(x=>G(`translate(${x} 0)`,E(0,-9,30,10,c||'#3a7bbf')+ln('M-14 -12Q0 -36 18 -12M2 -28V-12',INK,5))).join(''),
+shoebox:c=>R(-74,-58,148,58,c||'#c79257',3)+R(-80,-74,160,22,shade(c||'#c79257',-.12),3),
+letter_open:(c,p)=>P('M-55 -76L0 -118L55 -76z',shade(c||'#ffffff',-.1))+G(`translate(0 ${n1(-58*((p||{}).u??1))})`,R(-44,-84,88,80,'#fffdf3',2)+ln('M-30 -68H30M-30 -54H30M-30 -40H12','#8a94a0',4))+P('M-55 -76L0 -34L55 -76V0H-55z',c||'#ffffff'),
+photo:(c,p)=>R(-66,-158,132,158,c||'#8a5a34',5)+R(-52,-144,104,130,'#e9dcc0',2)+(p&&p.of?bust(p.of,-13,50,66,'happy'):C(0,-92,24,'#a86b3d')+P('M-38 -16Q-34 -62 0 -62Q34 -62 38 -16z','#3f6fb5')),
+door:(c,p)=>doorway(p)+doorLeaf(p,0),
 pencil:c=>P('M0 0L-9 -20V-92H9V-20z',c||'#f2c23a')+R(-9,-100,18,12,'#e5697c',3),
 chair:c=>R(-50,-200,100,110,c||'#a7774a',8)+R(-58,-96,116,20,'#8a5a34',5)+R(-50,-76,14,76,'#7a5233')+R(36,-76,14,76,'#7a5233')
 };
 // SIZE brings the smaller drawings above up to real size
 const SIZE={sack:2.1,box:1.35,bag:1.2,table:1.5,chair:1.35};
 // how far below the hand an object hangs from a lowered arm, where a tall one is gripped, and how far below two hands its base is
-const HANG={bag:138,umbrella_closed:158,backpack:150,basket:175,lantern:60,bottle:60,medicine:40,fish:50,balloons:0,mic:20},GRIP={phone:46,cane:206,broom:210,guitar:120,sign:120,candle:40,balloons:6},TALL={sack:104,basket:52,box:14,guitar:60,backpack:40,trophy:24};
-const prop=p=>`<g data-p="${esc(p.type||'svg')}" transform="scale(${p.svg?1:SIZE[p.type]||1})"><g ${SK}>${p.svg||PROP[p.type](p.color)}</g>${p.label?T(0,p.type=='sack'?-42:-35,p.label.length>6?18:25,p.label,p.ink||INK):''}</g>`;
-
+const HANG={bag:138,umbrella_closed:158,backpack:150,basket:175,lantern:60,bottle:60,medicine:40,fish:50,balloons:0,mic:20},GRIP={phone:46,cane:206,broom:210,guitar:120,sign:120,candle:40,balloons:6},TALL={sack:104,basket:52,box:14,guitar:60,backpack:40,trophy:24,letter_open:34,photo:62};
+const TOPS={shoebox:74,box:88,table:128,sack:104,gift:88};   // where "on" puts a second object
+const prop=p=>`<g data-p="${esc(p.type||'svg')}" transform="scale(${p.svg?1:SIZE[p.type]||1})"><g ${SK}>${p.svg||PROP[p.type](p.color,p)}</g>${p.on?G(`translate(0 ${-(TOPS[p.type]||80)})`,prop(typeof p.on=='string'?{type:p.on}:p.on)):''}${p.label?T(0,p.type=='sack'?-42:-35,p.label.length>6?18:25,p.label,p.ink||INK):''}</g>`;
+/* a door in a wall, 290 x 640. The way out is drawn behind people and the leaf in front, so someone can stand there as it opens */
+const doorway=p=>`<g ${SK}>${R(-158,-656,316,656,'#7a5233',4)}${R(-140,-640,280,640,p&&p.time=='night'?'#1d2856':'#bfe3ef')}</g>`+(p&&p.time=='night'?C(70,-540,20,'#fdf3cf'):P('M-138 -130Q-40 -190 138 -140V-2H-138z','#8fbf86'));
+const doorLeaf=(p,u)=>`<g transform="translate(-140 0) scale(${n1((1-.86*u)*100)/100} 1)" ${SK}>${R(0,-640,280,640,(p&&p.color)||'#9a653c',3)}${R(34,-600,212,240,shade((p&&p.color)||'#9a653c',.14),4)}${R(34,-320,212,280,shade((p&&p.color)||'#9a653c',.14),4)}${C(252,-330,11,'#f2c94c')}</g>`;
 
 /* figure.js: draws one person. A pose is turned into a "rig" (plain numbers), rigs are blended so people move
    from one pose to the next, and the clothes from wardrobe.js are drawn over the rig. Feet are at 0,0; up is minus. */
 const POSES=['stand','wave','point','give','hold','cheer','hips','think','cover','phone','pray','sit','desk','desk_sleep','lie',
- 'kneel','mano','hug','crossed','facepalm','clap','salute','read','eat','carry','reach','bow','sweep','write'];
-const SEATED=['sit','desk','desk_sleep'],SEAT=-114;
+ 'kneel','mano','hug','crossed','facepalm','clap','salute','read','eat','carry','reach','bow','sweep','write','drive','drive_hurt','slump','chest','knock','open','pat'];
+const SEATED=['sit','desk','desk_sleep','drive','drive_hurt','slump'],WHEEL=-206,SEAT=-114;
 /* hip and shoulder height, head scale and height, half widths of shoulder waist hip, arm and leg thickness, arm bones */
 const BODY={
  toddler:{hip:-112,sh:-290,hs:1.12,hy:-408,sw:58,ww:58,hw:56,aw:24,lw:27,ua:56,fa:54},
@@ -303,7 +315,7 @@ const facing=s=>s.face=='back'?0:Math.sign(+s.face||0);
 /* ---------- pose -> numbers ---------- */
 function rig(c,s,t,m){
  const B=bodyOf(c),d=facing(s),D=d||1,q=s.pose||'stand',A=B.ua+B.fa,br=Math.sin(t*2.2+m.seed)*2,elder=ageOf(c)=='elder';
- const r={hip:B.hip,hx:0,lean:elder?D*3:0,tilt:0,piv:0,headx:elder?D*6:0,heady:B.hy,seat:0,rot:0,desk:0};
+ const r={hip:B.hip,hx:0,lean:elder?D*3:0,tilt:0,piv:0,headx:elder?D*6:0,heady:B.hy,seat:0,rot:0,desk:0,wheel:0};
  const leg=(k,kx,ky,fx,fy)=>{const n=k<0?'a':'b';r['k'+n+'x']=kx;r['k'+n+'y']=ky;r['f'+n+'x']=fx;r['f'+n+'y']=fy};
  const hand=(k,x,y)=>{const n=k<0?'a':'b';r['h'+n+'x']=x;r['h'+n+'y']=y};
  const rest=k=>hand(k,k*(B.sw+10),B.sh+16+A*.985+br);
@@ -326,6 +338,13 @@ function rig(c,s,t,m){
   desk(){r.desk=1;both(38,-210-drop)},
   write(){},
   desk_sleep(){r.desk=1;r.hip+=26;const y=-210-r.hip+B.hip;hand(-1,34,y);hand(1,-34,y);r.headx=D*16;r.heady=-206-97*B.hs-(r.hip-B.hip)+1.5*Math.sin(t*1.6);r.tilt=D*66;r.piv=1},
+  drive(){r.wheel=1;const w=(m.v??1)*7*Math.sin(t*1.7);hand(-1,-84,WHEEL-drop+w);hand(1,84,WHEEL-drop-w);r.heady+=(m.v??1)*2*Math.sin(t*9)},
+  drive_hurt(){r.wheel=1;hand(-D,-D*84,WHEEL-drop);hand(D,-D*12,B.sh+66+3*Math.sin(t*7));r.tilt=D*9;r.heady+=12;r.lean+=D*3},
+  slump(){r.wheel=1;r.hip+=22;const y=B.sh+16+A*.985;hand(-1,-B.sw-12,y);hand(1,B.sw+12,y);r.headx=D*10;r.heady=WHEEL-66*B.hs-(r.hip-B.hip);r.tilt=D*58;r.piv=1},
+  chest(){hand(D,-D*12,B.sh+66+3*Math.sin(t*7));hand(-D,-D*(B.hw+12),B.sh+126);r.tilt=D*10;r.lean+=D*7;r.heady+=8},
+  knock(){const w=Math.max(0,Math.sin(t*11))*(Math.sin(t*2.2)>-.3?1:0);hand(D,D*(B.sw+A*.46+20*w),B.sh-6)},
+  pat(){hand(D,D*(B.sw+A*.84),B.sh-12+7*Math.sin(t*6));r.lean+=D*3;r.tilt=D*8},
+  open(){const u=ez((m.s??9)/.9);hand(-D,-D*34,B.sh+98);hand(D,D*26,B.sh+L(92,18,u));r.tilt=D*4},
   lie(){r.rot=1;r.tilt=0;r.headx=0;r.lean=0},
   kneel(){r.hip=-100;for(const k of[-1,1])leg(k,k*B.hw*.6+d*8,-14,k*B.hw*.6-D*54,-4);both(8,B.sh+62);r.tilt=D*8},
   mano(){r.lean=D*13;r.tilt=D*14;hand(D,D*(ear+12),B.hy+14)},
@@ -343,8 +362,9 @@ function rig(c,s,t,m){
  }[q]||(()=>{}))();
  if(q=='write'){r.hip=SEAT-6;r.seat=r.desk=1;for(const k of[-1,1])leg(k,k*B.hw*.66+d*34,SEAT+4,k*B.hw*.66+d*38,0);const y=-210-(r.hip-B.hip);hand(-D,-D*30,y);hand(D,D*(34+7*Math.sin(t*9)),y-3-3*Math.abs(Math.sin(t*13)));r.tilt=D*9}
  if(s.hold&&hold0(s).type=='umbrella'&&!SEATED.includes(q)&&q!='lie')hand(D,D*(B.sw+A*.55),B.sh+58);
+ if(s.shake)for(const n of'ab'){r['h'+n+'x']+=5*Math.sin(t*47+(n=='a'?1:0));r['h'+n+'y']+=4*Math.sin(t*53)}
  // how the mood sits in the body
- const mo=s.mood;if(!['lie','desk_sleep','mano','bow'].includes(q)){
+ const mo=s.mood;if(!['lie','slump','desk_sleep','mano','bow'].includes(q)){
   if(mo=='sad'||mo=='cry'||mo=='tired'){r.tilt+=D*7;r.heady+=7;r.lean+=D*2;if(mo=='cry')r.heady+=2*Math.sin(t*14)}
   else if(mo=='laugh'){r.tilt+=Math.sin(t*9)*3;r.lean-=D*2;r.heady+=2*Math.sin(t*18)}
   else if(mo=='shock'){r.lean-=D*4;r.heady-=5}
@@ -593,20 +613,21 @@ const zzz=(x,y,t)=>rep(3,i=>{const q=(t*.4+i/3)%1;return `<text x="${(x+q*46).to
 function handAt(c,r,k){const n=k<0?'a':'b',B=bodyOf(c),a=r.lean*Math.PI/180,x=r['h'+n+'x'],y=r['h'+n+'y']-B.hip;return[r.hx+x*Math.cos(a)-y*Math.sin(a),r.hip+x*Math.sin(a)+y*Math.cos(a)]}
 function person(c,s,r,g,t,m){
  const B=bodyOf(c),d=facing(s),D=d||1,back=s.face=='back',skin=SKIN[c.skin]||c.skin||SKIN.tan,old=ageOf(c)=='elder',hc=c.hairColor||(old?'#b9b6b2':'#241813');
- const q=s.pose||'stand',drop=r.hip-B.hip,lie=q=='lie',desk=r.desk>.5,nap=q=='desk_sleep',mood=nap?'sleepy':s.mood||'neutral',asleep=nap||(lie&&mood=='sleepy');
+ const q=s.pose||'stand',drop=r.hip-B.hip,lie=q=='lie',desk=r.desk>.5,nap=q=='desk_sleep'||q=='slump',mood=nap?'sleepy':s.mood||'neutral',asleep=q=='desk_sleep'||(lie&&mood=='sleepy');
  let o=lie?'':E(0,3,(q=='kneel'?92:78),12,'#000','opacity=".2"');
- if(r.seat>.5&&s.seat!==false)o+=thin(R(-80,-306,160,30,'#a7774a',8)+R(-74,-262,148,24,'#a7774a',8)+R(-78,-292,14,180,'#8a5a34')+R(64,-292,14,180,'#8a5a34')+R(-76,-106,14,106,'#7a5233')+R(62,-106,14,106,'#7a5233')+R(-88,SEAT+2,176,20,'#8a5a34',6));
+ if(r.wheel>.5)o+=thin(R(-100,-352,200,352,'#7f2436',30)+R(-52,-400,104,66,'#7f2436',18));
+ else if(r.seat>.5&&s.seat!==false)o+=thin(R(-80,-306,160,30,'#a7774a',8)+R(-74,-262,148,24,'#a7774a',8)+R(-78,-292,14,180,'#8a5a34')+R(64,-292,14,180,'#8a5a34')+R(-76,-106,14,106,'#7a5233')+R(62,-106,14,106,'#7a5233')+R(-88,SEAT+2,176,20,'#8a5a34',6));
  const legs=legsOf(B,r,g,d,skin),low=r.seat>.5;
  // upper body, in its own space: it sinks with the hips and leans from them
  const arms=[-1,1].map(k=>{const n=k<0?'a':'b',Sh=[k*(B.sw-14),B.sh+19],[El,Hd]=elbow(Sh,[r['h'+n+'x'],r['h'+n+'y']],B.ua,B.fa,k);
   const point=q=='point'&&k==D&&!m.walk,th=Math.atan2(Hd[1]-El[1],Hd[0]-El[0]),hx=n1(Hd[0]+Math.cos(th)*5),hy=n1(Hd[1]+Math.sin(th)*5);
   return{k,Hd,s:tube([Sh,El,Hd],B.aw-5,skin)+sleeveOf(g,B,Sh,El,Hd,k)+(point?ln(`M${hx} ${hy}l${n1(Math.cos(th)*27)} ${n1(Math.sin(th)*27)}`,INK,15)+ln(`M${hx} ${hy}l${n1(Math.cos(th)*27)} ${n1(Math.sin(th)*27)}`,skin,8):'')+C(hx,hy,B.aw*.66,skin,SK3)+ln(`M${n1(hx+Math.cos(th-1.5*k*D)*4)} ${n1(hy+Math.sin(th-1.5*k*D)*4)}l${n1(Math.cos(th-.7*k*D)*9)} ${n1(Math.sin(th-.7*k*D)*9)}`,shade(skin,-.35),3)}});
- const h=s.hold?hold0(s):null,real=1/(sizeOf(c)||1);let held='',behind='';
- if(h&&!m.passing){const a=arms.find(x=>x.k==D),two=['hold','sit','read'].includes(q)&&h.type!='umbrella',k=(h.scale||.9)*real;
+ let h=s.hold?hold0(s):null;const real=1/(sizeOf(c)||1);let held='',behind='';
+ if(h&&!m.passing){const a=arms.find(x=>x.k==D),two=['hold','sit','read','open'].includes(q)&&h.type!='umbrella',k=(h.scale||.9)*real;if(q=='open')h={...h,u:ez(((m.s??9)-.15)/.9)};
   if(h.type=='umbrella'&&!h.svg)held=G(`translate(${pt(a.Hd)}) scale(${D*(h.scale||1)*real} ${(h.scale||1)*real}) rotate(${-14-r.lean*D})`,prop(h));
   else if(desk)held='';
   else if(q=='carry')behind=G(`translate(${D*(B.sw+40)} ${B.sh+22}) rotate(${D*-9}) scale(${k*.86})`,prop(h));
-  else if(two){const by=(arms[0].Hd[1]+arms[1].Hd[1])/2,tall=TALL[h.type]||0;held=G(`translate(${n1((arms[0].Hd[0]+arms[1].Hd[0])/2)} ${n1(by+(q=='sit'?6:26)+tall)}) scale(${k})`,prop(h))}
+  else if(two){const by=(arms[0].Hd[1]+arms[1].Hd[1])/2,tall=(TALL[h.type]||0)+(/^(paper|letter|letter_open|book|notebook)$/.test(h.type)&&B.hs>1?26:0);held=G(`translate(${n1((arms[0].Hd[0]+arms[1].Hd[0])/2)} ${n1(by+(q=='sit'?6:26)+tall)}) scale(${k})`,prop(h))}
   else{const hang=HANG[h.type],low=['stand'].includes(q)||m.walk;held=G(`translate(${pt(a.Hd)}) scale(${k})`,G(`translate(0 ${GRIP[h.type]??(low?hang??44:6)})`,prop(h)))}}
  const hat=s.hat===null?null:s.hat||g.hat,hatC=s.hatC||g.hatC,covered=['hood','veil','helmet'].includes(hat),hair=c.hair||'short';
  const rear=hatBack(hat,hatC)+(covered&&hat!='veil'?'':hat=='veil'&&g.full=='habit'?'':hairBack(hair,hc));
@@ -619,7 +640,10 @@ function person(c,s,r,g,t,m){
  const torso=clothes(c,g,B,d,r,t,m.walk>0),pack=(g.add||[]).includes('backpack')||s.backpack?thin(R(-B.sw-8,B.sh+14,B.sw*2+16,132,s.backpack&&s.backpack!==true?s.backpack:'#3f6fb5',22)):'';
  const up=x=>G(`translate(${n1(r.hx)} ${n1(drop)}) rotate(${n1(r.lean)} 0 ${B.hip})`,x),A=arms.map(a=>a.s).join('');
  const strap=s.backpack?[-1,1].map(k=>ln(`M${k*(B.sw-20)} ${B.sh}Q${k*(B.sw-6)} ${B.sh+50} ${k*(B.ww-2)} ${B.sh+96}`,INK,15)+ln(`M${k*(B.sw-20)} ${B.sh}Q${k*(B.sw-6)} ${B.sh+50} ${k*(B.ww-2)} ${B.sh+96}`,s.backpack===true?'#3f6fb5':s.backpack,8)).join(''):'';
- const bodyS=(back||nap?'':onHead(rear))+NECK(B,shade(skin,-.12))+torso+strap;
+ const bodyS=(back||nap?'':onHead(rear))+NECK(B,shade(skin,-.12))+torso+strap+(s.pocket&&!back?G(`translate(${D*B.sw*.46} ${B.sh+72})`,G('translate(0 6) rotate(-6) scale(.46)',prop(typeof s.pocket=='string'?{type:s.pocket}:s.pocket))+R(-25,-6,50,36,shade(g.over?g.overC:g.full?g.fullC:g.upC,-.12),4,SK3)):'')
+  +(s.wet&&!back?rep(7,i=>{const u=(t*.7+i*.37)%1;return P(`M${n1((i-3)*B.sw*.27)} ${n1(L(B.sh+40,B.hip+90,u))}q-7 12 0 16q7 -4 0 -16z`,'#a9dcf3',`stroke="${INK}" stroke-width="2" opacity="${n1((1-u)*10)/10}"`)}):'');
+ if(r.wheel>.5&&!lie){const a=(m.v??1)*7*Math.sin(t*1.7),w=G(`translate(0 ${WHEEL+8}) rotate(${q=='drive'?n1(a):0})`,E(0,0,92,58,'none',`stroke="${INK}" stroke-width="22"`)+E(0,0,92,58,'none','stroke="#5b4636" stroke-width="13"')+ln('M-82 0H82M0 4V52',INK,17)+ln('M-82 0H82M0 4V52','#5b4636',9)+E(0,4,25,18,'#c8d0d8',SK3));
+  return o+up(pack+bodyS+(nap?'':hd))+w+up(A+(nap?onHead(rear)+hd:''))}
  if(lie){const k=d<0?-1:1;return G(`translate(${k*280*r.rot} ${-92*r.rot}) rotate(${-90*k*r.rot})`,(low?'':legs)+up(pack+bodyS+A+hd))+(asleep?zzz(-k*150,-230,t):'')}
  if(desk){const top=thin(R(-116,-180,15,180,'#7a5233')+R(101,-180,15,180,'#7a5233')+R(-106,-180,212,70,'#b98a58')+R(-134,-200,268,24,'#d3a56c',6)+ln('M-90 -146H90','#9a7040',4)),
   item=h?G(`translate(${(nap?-1:1)*D*92} -198) scale(${(h.scale||.9)*real})`,prop(h)):q=='write'?thin(R(-46,-204,92,8,'#fff',2)):'';
@@ -629,6 +653,10 @@ function person(c,s,r,g,t,m){
 const lapCloth=(g,B,r,d)=>{const col=g.full?g.fullC:g.lowC;return P(skirtShape(B,B.hip-34,0,g.full&&LONG[g.full]>-50?34:24,0,1,d),col,SK)};
 // under a stiff hat only the sides of the hair show
 const hatHair=(h,c)=>['bald'].includes(h)?'':[-1,1].map(s=>P(`M${s*108} -400Q${s*118} -470 ${s*92} -486Q${s*84} -446 ${s*94} -404z`,c,SK)).join('');
+/* head and shoulders of someone from the cast, for a photo or a thought: centred on 0, bottom at y, cut to w x 2h */
+const plainWear=c=>jobWear(c)||(dressed(c)?outWear(c):null);
+function bust(id,y,w,h,mood){const c=STORY.cast[id];if(!c)return'';const s={pose:'stand',face:0,mood,hold:null},B=bodyOf(c),k=h*2/300,key=`b${id}${w}${h}`.replace(/\W/g,'_');
+ return`<clipPath id="${key}"><rect x="${-w}" y="${y-h*2}" width="${w*2}" height="${h*2}" rx="4"/></clipPath><g clip-path="url(#${key})"><g stroke="none" stroke-width="1" transform="translate(0 ${n1(y-(B.sh+62)*k)}) scale(${n1(k*1000)/1000})">${person({...c,id:c.id+'_pic'},s,rig(c,s,0,{seed:0,walk:0}),outfitOf(c,{_wear:{wear:plainWear(c)||c.outfit||'polo'}},STORY),1,{seed:0,walk:0}).replace(/data-h=/g,'data-pic=')}</g></g>`}
 
 /* places.js: backgrounds, 720 x 1280, floor from about y 850 down. Everything is painted past the edges for camera moves.
    Colours stay a little softer than the people in front. */
@@ -655,12 +683,18 @@ const poster=(x,y,w,h,c,inner)=>R(x,y,w,h,c,3,'stroke="#fff" stroke-width="5"')+
 const flagPH=(x,y,s=1)=>G(`translate(${x} ${y}) scale(${s})`,R(-5,-10,7,330,'#c9ced6',3)+R(2,0,120,34,'#2456a8')+R(2,34,120,34,'#c8242f')+P('M2 0L62 34L2 68z','#fff')+C(21,34,8,'#f2c23a'));
 const pew=(y,s)=>R(360-420*s,y,340*s,20*s,'#8a5a34',3)+R(360-420*s,y+22*s,340*s,70*s,'#a06b3d',3)+R(360+80*s,y,340*s,20*s,'#8a5a34',3)+R(360+80*s,y+22*s,340*s,70*s,'#a06b3d',3);
 const bunting=(y=250)=>ln(`M-120 ${y-20}Q180 ${y+90} 360 ${y+6}T840 ${y-20}`,'#6b5a4a',4)+rep(17,i=>{const u=i/16,x=-110+u*940,k=y+Math.abs(Math.sin(u*Math.PI*2))*50+4;return P(`M${n1(x)} ${n1(k)}h42l-21 48z`,['#e0402f','#f2c23a','#3f8fc4','#6fb04f','#e5557c'][i%5])});
+/* how far a vehicle has gone in this scene and how fast it is going now (0 to 1). "jeep" on a scene or a line: go, slow, stop */
+const PACE={go:1,slow:.4,stop:0};
+function ride(s,f){let d=0,v=PACE[s.jeep]??1;for(const k of TL){if(k.s!==s||f<k.t0)continue;const T=k.t1-k.t0,u=Math.min(f,k.t1)-k.t0,w=PACE[k.l.jeep]??v,e=Math.min(T,w<v?T*.85:.9);d+=u<e?v*u+(w-v)*u*u/(2*e):(v+w)/2*e+w*(u-e);const now=u<e?v+(w-v)*u/e:w;if(f<k.t1)return{d,v:now};v=w}return{d,v}}
+// a jeepney from the side; scene fields "passengers" (0 to 8) and "driver" (someone from the cast)
+const jeepSide=(s,d,n)=>{const N=s.passengers??n,spin=x=>C(x,830,48,'#2a2422')+G(`translate(${x} 830) rotate(${n1(d*500%360)})`,C(0,0,19,'#ccc')+ln('M-15 0H15M0 -15V15','#77808a',4));
+ return thin(P('M20 520H610L640 640H700V820H20z','#d8dde2')+R(10,484,620,46,'#3466b0',10)+[60,190,320,450].map((x,i)=>R(x,550,105,85,'#5c6b78',6)+(N>i*2?C(x+34,604,20,'#c98a56'):'')+(N>i*2+1?C(x+76,608,19,'#a86b3d'):'')).join('')+(s.driver?G('translate(502 0)',R(-52,550,105,85,'#8fb7c6',6)+bust(s.driver,634,50,41,'neutral')):'')+P('M590 552H606L630 640H590z','#bfe6f2')+R(20,690,680,30,'#f2c23a')+R(20,740,680,24,'#e0402f')+spin(150)+spin(580)+R(676,690,34,60,'#c8d0d8',5))+T(300,518,30,s.route||'QUIAPO · CUBAO','#fff')+rep(9,i=>P(`M${60+i*70} 728l8 -12l8 12l-8 12z`,['#e0402f','#3f8fc4','#6fb04f'][i%3]))+R(60,770,180,38,'#fff',4,SK3)+T(150,798,24,'GOD BLESS','#d8372f')+ln('M640 640V600M690 640V600','#c8d0d8',6)};
 const BG={
 port:(t,f)=>heaven(t,f)+hills('#7fa79b',690)+R(-200,730,1120,140,'#3f9cc4')+ln('M-100 770q30 -12 60 0t60 0M420 762q30 -12 60 0t60 0','#cfeaf4',5)+thin(R(470,440,80,150,'#e0402f')+R(470,466,80,24,'#fff')+P('M150 570H800V700H150z','#f1ede6')+R(150,620,700,40,'#3a9cc0')+rep(8,i=>C(200+i*70,596,14,'#bfe6f2'))+P('M60 700H900V845H110z','#ece7e0')+P('M93 790H900V845H110z','#e0402f'))+floor('#c9b891',845)+planks('#c9b891',860)+[60,650].map(x=>thin(R(x-20,806,40,50,'#4a4e58',8)+R(x-28,796,56,16,'#4a4e58',6))).join(''),
 terminal:(t,f)=>heaven(t,f)+R(-200,470,1120,420,'#d8cdbd')+thin(R(-200,430,1120,50,'#3f7f77')+[60,360,660].map(x=>R(x-10,480,20,370,'#8f8577')).join(''))+R(20,520,190,86,'#17489c',6)+T(115,560,24,'BYAHE','#fff')+T(115,590,20,'CUBAO · BAGUIO','#f2c94c')+inked(R(300,520,520,330,'#d8372f',26)+R(330,556,200,124,'#bfe6f2',8)+R(550,556,250,124,'#bfe6f2',8)+R(300,720,520,36,'#f2c23a')+C(420,850,50,'#2a2422')+C(420,850,20,'#ccc')+C(690,850,50,'#2a2422')+C(690,850,20,'#ccc'))+R(350,570,150,30,'#17489c',4)+T(425,593,22,'BAGUIO','#fff')+floor('#a19a8c',880)+ln('M-200 960H920','#8b8477',6),
 house:(t,f)=>heaven(t,f)+hills('#8fbf86',690)+wires(300)+thin(R(120,520,480,330,'#efd3a2')+R(120,800,480,50,'#b98a68')+roof(110,528,500,150,'#a8452f')+R(300,628,116,222,'#7a4a2b',4)+R(312,642,92,90,'#8f5c38',3)+C(400,752,6,'#f2c94c')+R(282,848,152,18,'#cfc7ba'))+jal(158,610,104,110,t)+jal(456,610,104,110,t)+pot(150,866,.9)+pot(560,866,1,'#8a6aa0')+pot(604,872,.75)+thin(ln('M614 640H760M614 650V850','#8a7a66',7))+[640,680,720].map((x,i)=>P(`M${x} 642h34v50h-34z`,['#e5557c','#fff','#4aa3d8'][i],SK3)).join('')+banana(40,870,1.3)+floor('#a9b36f',855)+P('M250 1300L300 866H416L500 1300z','#cfc7ba')+[90,560,650].map((x,i)=>ln(`M${x} ${930+i*40}l-6 -16M${x} ${930+i*40}l3 -19M${x} ${930+i*40}l11 -13`,'#86944f',5)).join(''),
 kubo:(t,f)=>heaven(t,f)+hills('#7fb07f',680)+palm(630,850,1.25)+banana(70,850,1.5)+thin([200,330,460,560].map(x=>R(x-9,720,18,140,'#8a6239')).join('')+R(160,560,440,176,'#d9b878')+R(150,724,460,18,'#8a6239')+P('M110 580Q200 420 270 360H490Q560 420 650 580Q380 610 110 580z','#b89352')+R(330,590,96,136,'#5c3f28')+R(200,604,90,74,'#5c3f28')+R(472,604,90,74,'#5c3f28'))+ln(rep(14,i=>`M${140+i*36} 578L${n1(282+i*15)} 368`),'#97743c',4)+ln(rep(10,i=>`M${168+i*46} 566V722`)+'M164 640H596','#b5914f',3)+P('M336 742L300 860H352L370 742z','#8a6239',SK3)+ln('M326 770H362M318 800H358M310 832H354','#5c3f28',6)+P('M200 602L196 566L294 566L290 602z','#c9a663',SK3)+floor('#b3a065',850)+bush(560,880,.9)+[120,430,640].map((x,i)=>E(x,950+i*60,40,8,'#9d8b54')).join(''),
-sala:(t,f)=>R(-200,-200,1120,1100,'#f0dcb6')+R(-200,-200,1120,420,'#e8cfa2')+win(60,300,190,220,t=='night'?'#27336a':'#bfe6f2')+curtain(34,284,62,262,'#d98274')+curtain(214,284,62,262,'#d98274')+R(26,276,258,12,'#8a5a34',5)+R(420,300,120,150,'#fff',3,'stroke="#8a5a34" stroke-width="10"')+C(462,352,16,'#c98a56')+C(500,352,16,'#c98a56')+P('M436 440Q462 372 480 400Q500 372 526 440z','#3f6fb5')+R(568,320,84,66,'#fff',3,'stroke="#8a5a34" stroke-width="8"')+P('M574 380L600 346L618 364L630 352L648 380z','#86b878')+P('M344 330V400M324 352H364','none','stroke="#8a5a34" stroke-width="12"')+thin(R(150,636,420,134,'#4f8a7c',26)+R(120,716,480,114,'#5fa293',26)+R(176,690,180,50,'#6fb3a3',16)+R(364,690,180,50,'#6fb3a3',16)+P('M206 690l44 -46l40 46z','#f2c94c'))+pot(646,838,1.4)+R(-200,838,1120,16,'#a97c50')+floor('#cda06d')+planks('#cda06d',862)+E(360,1010,300,54,'#b5674e')+E(360,1010,260,42,'#c97f62'),
+sala:(t,f,s)=>{const D=(s.props||[]).some(p=>p.type=='door');return R(-200,-200,1120,1100,'#f0dcb6')+R(-200,-200,1120,420,'#e8cfa2')+win(60,300,190,220,t=='night'?'#27336a':'#bfe6f2')+curtain(34,284,62,262,'#d98274')+curtain(214,284,62,262,'#d98274')+R(26,276,258,12,'#8a5a34',5)+(D?'':R(420,300,120,150,'#fff',3,'stroke="#8a5a34" stroke-width="10"')+C(462,352,16,'#c98a56')+C(500,352,16,'#c98a56')+P('M436 440Q462 372 480 400Q500 372 526 440z','#3f6fb5')+R(568,320,84,66,'#fff',3,'stroke="#8a5a34" stroke-width="8"')+P('M574 380L600 346L618 364L630 352L648 380z','#86b878'))+P('M344 330V400M324 352H364','none','stroke="#8a5a34" stroke-width="12"')+G(`translate(${D?-170:0} 0)`,thin(R(150,636,420,134,'#4f8a7c',26)+R(120,716,480,114,'#5fa293',26)+R(176,690,180,50,'#6fb3a3',16)+R(364,690,180,50,'#6fb3a3',16)+P('M206 690l44 -46l40 46z','#f2c94c')))+(D?'':pot(646,838,1.4))+R(-200,838,1120,16,'#a97c50')+floor('#cda06d')+planks('#cda06d',862)+E(360,1010,300,54,'#b5674e')+E(360,1010,260,42,'#c97f62')},
 kitchen:(t,f)=>R(-200,-200,1120,1100,'#dfe9dc')+ln(rep(6,i=>`M-200 ${560+i*48}H920`)+rep(17,i=>`M${-60+i*52} 560V800`),'#c8d6c5',3)+win(430,280,190,190,t=='night'?'#27336a':'#bfe6f2')+thin(R(40,300,300,24,'#a7774a',3)+[70,120,176,236,290].map((x,i)=>R(x-18,252+(i%2)*8,36,48-(i%2)*8,['#e0402f','#f2c23a','#fff','#6fb04f','#8a5a34'][i],5)).join('')+ln('M70 330v26M130 330v22M196 330v30','#6b5a4a',5)+C(70,384,28,'#6d7680')+C(130,378,24,'#8a949c')+R(178,360,36,60,'#b98a58',6)+R(-40,690,560,26,'#c9b89c',4)+R(-30,716,540,140,'#a7774a')+[60,240,420].map(x=>R(x-70,734,150,104,'#b98a58',5)+C(x+56,786,6,'#f2c94c')).join('')+R(300,660,150,34,'#3b4451',5)+E(340,652,30,8,'#d8e2e8')+R(302,610,78,46,'#9aa4b0',8)+R(544,430,150,426,'#eef2f4',12)+P('M544 580H694M560 540V500M560 640V700','none','stroke-width="6"'))+P(`M330 602q-14 -26 4 -44t-2 -44`,'none',`stroke="#fff" stroke-width="7" opacity="${(.4+.3*Math.sin(f*3)).toFixed(2)}" stroke-linecap="round"`)+R(-200,846,1120,12,'#b9a98c')+floor('#d5c3a0',856)+tiles('#d5c3a0',856),
 bedroom:(t,f)=>{const n=t=='night';return R(-200,-200,1120,1100,n?'#4a4f7d':'#c3d0e6')+win(420,290,220,230,n?'#141c44':'#bfe6f2')+(n?C(585,350,22,'#fdf3cf'):'')+curtain(392,276,56,268,n?'#6a5a8c':'#e8a9a0')+curtain(612,276,56,268,n?'#6a5a8c':'#e8a9a0')+R(384,268,292,12,'#8a5a34',5)+poster(90,330,110,140,'#f2c94c',C(145,390,28,'#e0402f')+T(145,452,20,'IDOL',INK))+R(250,350,90,70,'#fff',3,'stroke="#8a5a34" stroke-width="8"')+P('M256 414L280 376L300 398L312 386L334 414z','#6fa77a')+inked(R(20,560,40,290,'#7a4a2b',8)+R(40,690,430,110,'#fff',14)+R(170,680,310,130,'#c65b6b',16)+R(65,650,110,60,'#fff',20))+ln('M200 720H470M200 760H470','#d98a96',5)+thin(R(530,700,130,150,'#a7774a',5)+R(544,722,102,46,'#b98a58',4)+R(544,780,102,46,'#b98a58',4)+P('M570 700L580 668H610L620 700z','#7a5233')+P('M556 668L578 610H612L634 668z',n?'#ffe9a8':'#f3e2b8'))+(n?C(595,650,110,'#ffe9a8','opacity=".16"'):'')+floor(n?'#6b5a5e':'#c9a27a')+planks(n?'#6b5a5e':'#c9a27a',866)+E(330,985,250,40,n?'#5a5f94':'#9fb6d6')},
 classroom:(t,f,s)=>R(-200,-200,1120,1100,'#f4e9c8')+R(-200,640,1120,220,'#9cc3a4')+R(-200,632,1120,12,'#7ba886')+((s.people||[]).some(p=>ageOf(STORY.cast[p.id])=='teen')?'':rep(23,i=>T(-10+i*34,292,25,'ABCDEFGHIJKLMNOPQRSTUVW'[i],['#e0402f','#3f6fb5','#4f9b4a'][i%3])))+R(110,320,500,250,'#2f6b4f',4,'stroke="#8a5a34" stroke-width="16"')+ln('M150 372q14 -14 28 0t28 0t28 0t28 0M150 412h170M150 446h130M440 380h110M440 380v96h110v-96M440 476l110 -96','#dfeee2',5)+R(110,574,500,14,'#8a5a34')+R(150,566,34,8,'#fff')+R(560,562,38,12,'#5c6b78',3)+poster(-10,350,86,120,'#fff',C(33,396,24,'#8fd0ea')+P('M18 398q8 -16 20 -6t10 10q-14 12 -30 -4z','#6fb04f')+T(33,452,15,'MAPA',INK))+poster(644,350,90,120,'#fff',[0,1,2,3].map(i=>R(656,366+i*24,66,14,['#e0402f','#f2c23a','#3f8fc4','#6fb04f'][i],3)).join(''))+poster(330,226,60,44,'#2456a8',R(330,248,60,22,'#c8242f')+P('M330 226l28 22l-28 22z','#fff'))+[80,250,470,640].map(x=>seat(x,858,.8)).join('')+floor('#cfae80')+planks('#cfae80',866),
@@ -676,7 +710,17 @@ farm:(t,f)=>heaven(t,f)+P('M-200 640L120 400L330 620L540 440L920 660V900H-200z',
 beach:(t,f)=>heaven(t,f)+P('M420 640Q520 560 640 600T920 640z','#6fa58f')+R(-200,620,1120,260,'#3fa9c4')+R(-200,620,1120,60,'#6cc0d4')+[0,1,2].map(i=>P(`M${n1(-200+20*Math.sin(f+i))} ${690+i*50}q60 -14 120 0t120 0t120 0t120 0t120 0t120 0t120 0t120 0t120 0`,'none','stroke="#fff" stroke-opacity=".5" stroke-width="6"')).join('')+G(`translate(520 ${n1(700+4*Math.sin(f*1.3))})`,thin(P('M-120 0H120Q100 34 80 34H-80Q-100 34 -120 0z','#fff')+R(-120,-6,240,10,'#3466b0',4)+P('M-4 -8V-130L80 -20z','#f2c94c')+ln('M-150 40H150M-90 4L-110 40M90 4L110 40','#8a5a34',6)))+floor('#efd9a4',860)+P('M-200 866q80 -16 160 0t160 0t160 0t160 0t160 0t160 0t160 0V850H-200z','#fff','opacity=".7"')+palm(80,890,1.3)+[180,440,640].map((x,i)=>E(x,970+i*50,60,7,'#dfc68d')).join(''),
 hospital:(t,f)=>R(-200,-200,1120,1100,'#e2f0ef')+R(-200,600,1120,20,'#7cc0b8')+R(-200,620,1120,240,'#cfe5e2')+win(500,280,160,200,t=='night'?'#27336a':'#bfe6f2')+R(300,290,90,90,'#fff',12,SK3)+R(332,303,26,64,'#e0402f')+R(313,322,64,26,'#e0402f')+thin(R(30,640,30,210,'#9fb0b8',6)+R(40,730,390,60,'#fff',10)+R(150,705,285,70,'#7cc0b8',12)+R(65,690,90,45,'#fff',18)+R(410,780,14,70,'#9fb0b8')+R(476,470,9,380,'#9fb0b8')+P('M456 476H506M466 476V492','none')+R(450,492,38,64,'#d8f0f6',8)+R(540,640,130,90,'#3b4451',8)+R(552,652,106,56,'#123a3a')+R(560,730,90,120,'#c8d6da',4))+ln('M556 684h26l9 -22l13 40l10 -18h40','#6ff2a0',4)+ln('M469 556Q470 640 420 700','#a9c4cc',4)+curtain(-60,250,96,520,'#a9d3cf')+floor('#c4d6d5')+tiles('#c4d6d5',856),
 restaurant:(t,f)=>R(-200,-200,1120,1100,'#efcf9c')+R(-200,560,1120,290,'#b5704c')+R(-200,552,1120,14,'#8a4f32')+[120,360,600].map(x=>R(x-3,-200,6,470,INK)+P(`M${x-45} 320Q${x} 220 ${x+45} 320z`,'#d8372f',SK)+E(x,322,30,7,'#fff3c4')).join('')+R(60,370,250,150,'#fff',5,SK3)+T(185,406,26,'MENU','#d8372f')+['ADOBO  ₱70','SINIGANG  ₱85','SILOG  ₱65'].map((m,i)=>T(185,440+i*28,20,m,INK)).join('')+thin(R(380,440,300,120,'#dfe9ec',5)+R(380,556,300,24,'#c8d0d8')+[420,490,560,630].map((x,i)=>R(x-28,500,56,40,'#9aa4b0',5)+E(x,500,28,8,['#8a4a26','#c98a22','#6fb04f','#c0392b'][i])).join('')+R(90,730,540,26,'#e0402f',8)+R(140,756,24,94,'#5c3720')+R(556,756,24,94,'#5c3720')+E(250,722,60,12,'#fff')+E(470,722,60,12,'#fff')+R(348,680,24,50,'#8a4a26',5))+floor('#a58365')+tiles('#a58365',856),
-jeepney:(t,f)=>heaven(t,f)+wires(300)+R(-200,640,1120,220,'#c9c0b2')+thin(P('M20 520H610L640 640H700V820H20z','#d8dde2')+R(10,484,620,46,'#3466b0',10)+[60,190,320,450].map(x=>R(x,550,105,85,'#5c6b78',6)+C(x+34,604,20,'#c98a56')+C(x+76,608,19,'#a86b3d')).join('')+P('M590 552H606L630 640H590z','#bfe6f2')+R(20,690,680,30,'#f2c23a')+R(20,740,680,24,'#e0402f')+C(150,830,48,'#2a2422')+C(150,830,18,'#ccc')+C(580,830,48,'#2a2422')+C(580,830,18,'#ccc')+R(676,690,34,60,'#c8d0d8',5))+T(300,518,30,'QUIAPO · CUBAO','#fff')+rep(9,i=>P(`M${60+i*70} 728l8 -12l8 12l-8 12z`,['#e0402f','#3f8fc4','#6fb04f'][i%3]))+R(60,770,180,38,'#fff',4,SK3)+T(150,798,24,'GOD BLESS','#d8372f')+ln('M640 640V600M690 640V600','#c8d0d8',6)+floor('#8a8884',858)+rep(5,i=>R(-60+i*190,1150,110,14,'#f3e6b5')),
+jeepney:(t,f,s)=>heaven(t,f)+wires(300)+R(-200,640,1120,220,'#c9c0b2')+jeepSide(s,0,8)+floor('#8a8884',858)+rep(5,i=>R(-60+i*190,1150,110,14,'#f3e6b5')),
+// the same jeepney on the road, seen from the side: the street slides by, the wheels turn, "jeep" on a line says go, slow or stop
+jeep_road:(t,f,s)=>{const{d,v}=ride(s,f),x=(w,k)=>((-d*k)%w+w)%w;return heaven(t,f)+rep(4,i=>{const n=x(1400,260)+i*350-500;const q=((n+500)%1400)-420;return thin(R(n1(q),460+(i%2)*50,270,400,['#a98f78','#8f9fae','#b59a86','#93a58f'][i],3)+rep(4,j=>R(n1(q+28+(j%2)*124),500+(i%2)*50+(j>>1)*110,86,66,t=='night'?(i+j)%3?'#ffdf91':'#3b4566':'#cfe6ee',3)))})+R(-200,800,1120,60,'#b9b2a6')+rep(3,i=>{const q=((x(1200,420)+i*400)%1200)-240;return R(n1(q),420,12,440,'#5d6470')+R(n1(q),420,84,12,'#5d6470',4)+(t=='night'?P(`M${n1(q+44)} 436L${n1(q-40)} 858H${n1(q+190)}L${n1(q+88)} 436z`,'#ffe9a8','opacity=".22"')+E(n1(q+66),436,26,9,'#fff3c4'):E(n1(q+66),436,26,9,'#dfe5ea'))})+floor('#75747a',858)+rep(6,i=>R(n1(((x(1140,520)+i*190)%1140)-210),1010,110,14,'#f3e6b5'))+G(`translate(0 ${n1(60+2.5*v*Math.sin(f*13))})`,jeepSide(s,d,3))+(t=='night'?P('M712 780L1000 730V930L712 830z','#ffe9a8','opacity=".35"'):'')},
+// the driver's seat, seen through the windshield. Driver at x 220, passengers behind at x 480 and 600, y -190, scale .62
+jeep_drive:(t,f,s)=>{const{d}=ride(s,f),out=t=='night'?'#27336a':t=='rain'?'#93a6b3':t=='sunset'?'#f6b98a':'#bfe6f2',far=t=='night'?'#1b244e':'#8fa58c',lamp=t=='night'?'#ffdf91':'#dfe8d8';
+ const side=(k,n)=>{const X=v=>k<0?v:750-v;return`<clipPath id="jw${n}"><path d="M${X(-200)} 250L${X(285)} 430V570L${X(-200)} 640z"/></clipPath><g clip-path="url(#jw${n})">${R(-300,200,1400,500,out)}${rep(5,i=>{const u=((d*.55+i/5)%1+1)%1,q=1-(1-u)**2,x=L(-260,285,q),z=L(1,.22,q);return R(n1(X(x)-75*z),n1(500-250*z),n1(150*z),n1(420*z),i%2?far:shade(far,.15),3)+C(n1(X(x)),n1(500-110*z),n1(17*z),lamp)})}</g>`+P(`M${X(-200)} 250L${X(285)} 430V570L${X(-200)} 640z`,'none',SK)+ln([20,165].map(v=>{const q=(v+200)/485;return`M${X(v)} ${n1(L(250,430,q))}V${n1(L(640,570,q))}`}).join(''),'#8f99a3',13)};
+ return R(-200,-200,1120,1500,'#d9dee3')+P('M-200 -200H920V250L465 430H285L-200 250z','#e6d9bb')+ln('M-200 60L290 370M920 60L460 370M120 -200L330 420M600 -200L420 420','#cbbb95',5)+side(-1,'a')+side(1,'b')
+ +thin(R(285,430,180,330,out)+P('M285 610H465V760H285z','#6f6e74'))+rep(4,i=>{const u=((d*.8+i/4)%1+1)%1,z=1-u;return R(n1(375-5*z-1),n1(L(620,752,z*z)),n1(4+9*z),n1(4+20*z),'#f3e6b5')})+rep(3,i=>{const u=((d*.55+i/3)%1+1)%1;return[-1,1].map(k=>C(n1(375+k*L(84,14,u)),n1(L(520,596,u)),n1(L(9,2,u)),lamp)).join('')})
+ +thin(P('M-200 700L285 600V680L-200 860z','#a83246')+P('M-200 860L285 680V740L-200 980z','#8a2a3b')+P('M950 700L465 600V680L950 860z','#a83246')+P('M950 860L465 680V740L950 980z','#8a2a3b'))+P('M285 740H465L700 1300H50z','#8f979d')},
+// right outside someone's front door
+doorstep:(t,f)=>R(-200,-200,1120,1100,t=='night'?'#c9b186':'#efd3a2')+P('M-200 -200H920V210H-200z','#a8452f')+ln(rep(15,i=>`M${-190+i*76} -200V206`),'#8c3725',5)+R(-200,206,1120,20,'#7a4a2b')+R(-200,760,1120,100,'#b98a68')+thin(R(300,300,290,560,'#7a4a2b',4)+R(318,318,254,542,'#9a653c',3)+R(346,350,198,200,'#ad7447',4)+R(346,586,198,240,'#ad7447',4)+C(546,570,11,'#f2c94c'))+jal(40,400,150,180,t)+thin(R(640,380,40,60,'#fff3c4',6)+R(632,368,56,16,'#5c3f28',4))+pot(100,872,1.3)+pot(664,872,1.2,'#8a6aa0')+floor('#c4b8a4',858)+tiles('#c4b8a4',862)+R(290,870,320,60,'#8a5a5a',8)+T(450,910,28,'WELCOME','#f1e3c8'),
 jeep_in:(t,f)=>{const s=(f*160)%240;return R(-200,-200,1120,1700,'#c8d0d8')+R(-200,330,1120,250,t=='night'?'#27336a':t=='rain'?'#9fb0bb':'#bfe6f2')+rep(7,i=>R(n1(-260+i*240-s),400,120,180,['#c9b290','#9fbab0','#cf9f90'][((i+Math.floor(f*160/240))%3+3)%3]))+[-40,160,360,560,760].map(x=>R(x-12,320,24,270,'#9aa4b0',4,SK3)).join('')+R(-200,240,1120,90,'#3466b0')+rep(9,i=>P(`M${-60+i*100} 285l16 -24l16 24l-16 24z`,['#f2c23a','#e0402f'][i%2]))+R(-200,336,1120,12,'#dfe5ea',5,SK3)+[60,260,460,660].map(x=>ln(`M${x} 348v34`,'#6b5a4a',5)+C(x,396,14,'none','stroke="#e8edf0" stroke-width="7"')).join('')+thin(R(-200,590,1120,130,'#a83246',10)+R(-200,730,1120,76,'#c0455a',12))+ln([40,240,440,640].map(x=>`M${x} 600V716`).join(''),'#7f2436',4)+R(-200,806,1120,60,'#7f8a92')+floor('#8f979d',860)+ln(rep(8,i=>`M-200 ${880+i*46}H920`),'#7f878d',4)},
 court:(t,f)=>heaven(t,f)+hills('#8fbf86',650)+thin(R(-60,440,180,410,'#e0c795')+R(600,480,200,370,'#8fbab4')+ln('M-200 700H920M-200 760H920','#8f9a9d',5)+R(346,470,18,390,'#7d8a92')+R(250,350,210,140,'#fff',5)+R(316,410,78,58,'none',0,'stroke="#d8372f" stroke-width="8"')+E(355,494,42,10,'none','stroke="#e8772e" stroke-width="8"'))+ln('M315 498L330 548M340 503L344 550M370 503L366 550M395 498L380 548M322 522H388M328 544H382','#fff',4)+bunting(240)+floor('#c98a62',850)+ln('M-200 950H920M160 850L60 1300M560 850L660 1300','#fff',8)+E(360,1090,230,60,'none','stroke="#fff" stroke-width="8"'),
 stage:(t,f)=>R(-200,-200,1120,1100,'#7a3040')+rep(12,i=>R(-160+i*88,-200,40,1050,'#8a3a4c'))+P('M-200 -200H920V270Q800 330 700 260Q600 340 480 262Q360 340 240 262Q120 340 20 260Q-80 330 -200 270z','#5f2231')+thin(R(130,340,460,170,'#fbf3dc',8))+ln('M150 360H570V490H150z','#c9a34a',5)+flagPH(60,430,1.1)+pot(200,850,1.4,'#c9a34a')+pot(540,850,1.4,'#c9a34a')+R(-200,840,1120,20,'#5c3720')+floor('#a7774a',858)+planks('#a7774a',866),
@@ -692,18 +736,25 @@ const DECOR={
  funeral:()=>[90,630].map(x=>ln(`M${x} 850L${x-40} 560M${x} 850L${x+40} 560`,'#7a5233',7)+C(x,600,58,'#4f9b4a',SK3)+rep(8,i=>C(n1(x+44*Math.cos(i*.785)),n1(600+44*Math.sin(i*.785)),13,i%2?'#fff':'#f2e3a0'))+R(x-54,650,108,24,'#fff',2,SK3)+T(x,668,15,'CONDOLENCE',INK,'textLength="96"')).join('')
 };
 DECOR.party=DECOR.birthday;
+/* what stands between the camera and the people */
+const FRONT={
+ jeep_drive:(t,f,s)=>{const{v}=ride(s,f),sw=6*v*Math.sin(f*3);return P('M-200 -200H920V1500H-200zM34 70V900H686V70z','#3466b0','fill-rule="evenodd" '+SK)+P('M34 70H686V120Q360 86 34 120z','#2b5694')+P('M470 120L560 120L300 880H200z','#fff','opacity=".07"')
+  +G(`translate(622 104) rotate(${n1(sw)})`,ln('M0 0V120','#7a4a2b',4)+rep(6,i=>C(0,14+i*18,6,i%2?'#c9a34a':'#7a4a2b'))+P('M0 122V176M-17 138H17','none','stroke="#c9a34a" stroke-width="9" stroke-linecap="round"'))
+  +P('M-200 900Q360 850 920 900V1500H-200z','#39465c',SK)+P('M-200 926Q360 876 920 926','none','stroke="#5b6b86" stroke-width="8"')+thin(C(470,950,34,'#f4f1ea')+C(552,950,24,'#f4f1ea'))+ln(`M470 950L${n1(470+24*Math.cos(-2.6+2*v))} ${n1(950+24*Math.sin(-2.6+2*v))}`,'#d8372f',5)+thin(R(600,900,70,60,'#c79257',4)+C(620,900,12,'#f2c94c')+C(646,898,12,'#c8d0d8'))
+  +(t=='rain'?G(`rotate(${n1(-6+30*Math.sin(f*4))} 520 890)`,ln('M520 890V640',INK,10)):'')}
+};
 
 /* stage.js: turns story.json into a timeline and draws any moment of it: camera, moves, handoffs, transitions, captions */
 const TL=[];let DUR=0,MODERN=false;
 const OUTDOOR=[...OUT,'city','plain'];
 function chunk(s){s=s.trim();if(s.length<=46)return s?[s]:[];const w=s.split(/\s+/);let b=1,best=1e9,n=0;w.slice(0,-1).forEach((x,i)=>{n+=x.length+1;const c=Math.abs(n-s.length/2)-(/[,.;:!?…—]["”]?$/.test(x)?9:0);if(c<best){best=c;b=i+1}});return[...chunk(w.slice(0,b).join(' ')),...chunk(w.slice(b).join(' '))]}
 function rows(s){if(s.length<=20)return[s];const w=s.split(' ');if(w.length<2)return[s];let b=1,best=1e9;for(let i=1;i<w.length;i++){const m=Math.max(w.slice(0,i).join(' ').length,w.slice(i).join(' ').length);if(m<best){best=m;b=i}}return[w.slice(0,b).join(' '),w.slice(b).join(' ')]}
-const seen=p=>p.x>-150&&p.x<870,szOf=(id,p)=>sizeOf(STORY.cast[id])*(p.scale||1),copy=x=>JSON.parse(JSON.stringify(x));
-const walkTime=(a,b,d)=>{const dist=Math.abs(a.x-b.x);return dist<5?0:Math.min(d,Math.max(.4,dist/(b.run||/run/.test(b.pose||'')?620:330)))};
+const seen=p=>!p.hidden&&p.x>-150&&p.x<870,szOf=(id,p)=>sizeOf(STORY.cast[id])*(p.scale||1),copy=x=>JSON.parse(JSON.stringify(x));
+const walkTime=(a,b,d)=>{const dist=Math.hypot(a.x-b.x,((a.y||0)-(b.y||0))*1.3);return dist<5?0:Math.min(d,Math.max(.4,dist/(b.run||/run/.test(b.pose||'')?620:330)))};
 // people whose "face" was never given look at whoever is nearest
 const faceAuto=st=>{const v=Object.values(st).filter(seen);v.forEach(p=>{if(!p._free)return;const o=v.filter(q=>q!==p).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];p.face=o?Math.sign(o.x-p.x)||0:0})};
 const STRONG=['shock','cry','angry','scared','love','laugh'];
-function autoCam(l,li,st,prev,last,s){if(li==0)return'wide';const on=Object.keys(st).filter(id=>seen(st[id]));
+function autoCam(l,li,st,prev,last,s){if(li==0||Object.values(st).some(p=>p.thought))return'wide';const on=Object.keys(st).filter(id=>seen(st[id]));
  if(Object.keys(l.set||{}).some(id=>l.set[id].x!==undefined)||l.give)return'wide';
  const m=on.find(id=>STRONG.includes(st[id].mood)&&st[id].mood!=prev[id].mood);let c=m?'close:'+m:l.who&&on.includes(l.who)?'medium:'+l.who:on.length==1?'medium:'+on[0]:on.length==2&&/^(close|medium)/.test(last)?`two:${on[0]},${on[1]}`:'wide';
  if(c==last&&c!='wide')c=on.length==2?`two:${on[0]},${on[1]}`:'wide';return c}
@@ -727,8 +778,11 @@ function build(){let t=0,lastCam='';MODERN=STORY.autocam??Object.values(STORY.ca
 function headOf(id,p){const c=STORY.cast[id],B=bodyOf(c),r=rig(c,p,0,{seed:0,walk:0}),sc=szOf(id,p);if(p.pose=='lie')return{x:p.x-(p.face<0?-1:1)*165*sc,y:GY+(p.y||0)-95*sc,sc};return{x:p.x+r.headx*sc,y:GY+(p.y||0)+(r.heady+r.hip-B.hip)*sc,sc}}
 function shotOf(k){const[shot,who='']=k.cam.split(':'),ids=who.split(',');
  if(shot=='item'){const q=(k.s.props||[]).find(p=>p.type==who&&k.li>=(p.from||0)&&k.li<=(p.to??99));if(q)return{z:1.75,x:q.x,y:(q.y||GY+20)-70*(q.scale||1)};
+  const pk=Object.keys(k.st).find(id=>{const p=k.st[id].pocket;return p&&(p.type||p)==who});if(pk){const p=k.st[pk],h=headOf(pk,p);return{z:2.1,x:h.x+20*(facing(p)||1),y:h.y+150*h.sc}}
   const h=Object.keys(k.st).find(id=>k.st[id].hold&&hold0(k.st[id]).type==who)||(k.pass&&k.pass.from);if(h){const p=k.st[h],a=handAt(STORY.cast[h],rig(STORY.cast[h],p,0,{seed:0,walk:0}),facing(p)||1),sc=szOf(h,p);return{z:1.75,x:p.x+a[0]*sc,y:GY+(p.y||0)+a[1]*sc}}}
  if(shot=='two'){const v=ids.filter(id=>k.st[id]).map(id=>headOf(id,k.st[id]));if(v.length){const a=Math.min(...v.map(h=>h.x)),b=Math.max(...v.map(h=>h.x)),y=v.reduce((s,h)=>s+h.y,0)/v.length;return{z:cl(640/(b-a+270),1,1.42),x:(a+b)/2,y:y+120}}}
+ if(k.st[ids[0]]&&shot=='feet'){const q=k.st[ids[0]];const z=szOf(ids[0],q);return{z:cl(2.6/z,2.5,3.5),x:q.x,y:GY+(q.y||0)-50*z}}
+ if(k.st[ids[0]]&&shot=='hands'){const q=k.st[ids[0]],c=STORY.cast[ids[0]],r=rig(c,q,0,{seed:0,walk:0}),a=handAt(c,r,-1),b=handAt(c,r,1),z=szOf(ids[0],q);return{z:2.6,x:q.x+(a[0]+b[0])/2*z,y:GY+(q.y||0)+(a[1]+b[1])/2*z+45}}
  const p=k.st[ids[0]];if(!p||shot=='wide')return{z:1,x:360,y:640};const h=headOf(ids[0],p);
  return shot=='close'?{z:h.sc<.8?2:1.8,x:h.x,y:h.y+42*h.sc}:{z:h.sc<.8?1.4:1.27,x:p.x,y:h.y+125*h.sc}}
 /* never slice a neighbour's face with the edge of the picture: step aside, or take them both in */
@@ -738,22 +792,22 @@ function clean(k,a){const[shot,id]=k.cam.split(':');if(!MODERN||!['medium','clos
  const zz=cl(700/(Math.abs(n.d)+me.sc*108+n.r+60),1,1.42);return shot=='close'?a:{z:zz,x:me.x+(n.d+Math.sign(n.d)*(n.r-me.sc*108))/2,y:me.y+120}}
 function fitShot(a){const vis=360/a.z,m=MODERN?130:30;return{z:a.z,X:cl(a.x,vis-m,720+m-vis),Y:cl(a.y,640/a.z-20,1300-640/a.z)}}
 function camera(k,f){const u=(f-k.s0)/(k.s1-k.s0),mv=k.l.move||(k.si%2?'out':'in'),lu=(f-k.t0)/(k.t1-k.t0);let a=clean(k,shotOf(k));
- const i=TL.indexOf(k),b=TL[i-1],cut=!b||b.si!=k.si||/^(close|item)/.test(k.cam)||/^(close|item)/.test(b.cam)||!MODERN;
+ const i=TL.indexOf(k),b=TL[i-1],cut=!b||b.si!=k.si||/^(close|item|feet|hands)/.test(k.cam)||/^(close|item|feet|hands)/.test(b.cam)||!MODERN;
  if(!cut&&b.cam!=k.cam){const v=ez((f-k.t0)/.55),o=clean(b,shotOf(b));a={z:L(o.z,a.z,v),x:L(o.x,a.x,v),y:L(o.y,a.y,v)}}
  a.z*=k.l.move=='push'?1+.16*ez(lu):1.02+.05*(mv=='out'?1-u:u);
  const c=fitShot(a);c.dx=(mv=='left'?-1:mv=='right'?1:k.si%2?-1:1)*(/left|right/.test(mv)?34:9)*(u-.5);return c}
 
 /* ---------- one moment ---------- */
-function actor(k,id,i,f){const c=STORY.cast[id],a=k.prev[id]||k.st[id],b={...k.st[id]},d=k.t1-k.t0,md=walkTime(a,b,d),u=md?cl((f-k.t0)/md):1,mv=u<1&&md>0,x=L(a.x,b.x,u),sz=szOf(id,b);
- const talk=k.l.who==id&&f<(k.l.spoken?k.t0+k.l.spoken:k.t1-.15),m={seed:i*1.7+1,talk,walk:0},P0=k.pass;let passing=false;
+function actor(k,id,i,f){const c=STORY.cast[id],a=k.prev[id]||k.st[id],b={...k.st[id]},d=k.t1-k.t0,md=walkTime(a,b,d),u=md?cl((f-k.t0)/md):1,mv=u<1&&md>0,x=L(a.x,b.x,u),py=L(a.y||0,b.y||0,u),sz=L(szOf(id,a),szOf(id,b),u),V=/^jeep_(in|drive)$/.test(k.s.place)?ride(k.s,f).v:0;
+ const talk=k.l.who==id&&f<(k.l.spoken?k.t0+k.l.spoken:k.t1-.15),m={seed:i*1.7+1,talk,walk:0,v:V,s:a.pose!=b.pose&&k.li>0||k.li==0?f-k.t0-md:9},P0=k.pass;let passing=false;
  if(P0&&(P0.from==id||P0.to==id)){if(f>=P0.ta&&f<P0.tb)passing=true;if(f>=P0.tb)b.hold=P0.to==id?P0.item:null;else if(P0.to==id)b.hold=null}
  let s=b,r;
- if(mv){const dir=Math.sign(b.x-a.x),v=Math.abs(b.x-a.x)/md/sz;s={...b,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
+ if(mv){const dir=Math.sign(b.x-a.x),v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
  else{r=rig(c,b,f,m);const same=a.pose==b.pose&&a.mood==b.mood&&a.face==b.face&&JSON.stringify(a.hold)==JSON.stringify(b.hold),t0=k.t0+md,w=(f-t0)/.34;
   if(!same&&w<1&&k.li+md>0){const from=rig(c,md?{...b,pose:'stand',mood:b.mood}:a,f,{...m,talk:false}),e=ez(w);r=mixRig(from,r,e+Math.sin(e*Math.PI)*.06)}
   if(a.mood!=b.mood&&k.li>0)m.u=f-k.t0}
- m.passing=passing;const y=GY+(b.y||0);
- return{id,x,y,sz,s,r,c,m,depth:(b.y||0)+(b.pose=='hug'?1-sz*.5:0),svg:()=>`<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(sz*1000)/1000})">${person(c,s,r,outfitOf(c,b,STORY),f,m)}</g>`}}
+ m.passing=passing;const y=GY+py+(V?V*3*Math.sin(f*13+i):0),g=outfitOf(c,b,STORY);if(b.wet)for(const q of['upC','lowC','fullC','overC'])if(g[q])g[q]=shade(g[q],-.22);
+ return{id,x,y,sz,s,r,c,m,depth:py+(b.pose=='hug'?1-sz*.5:0),svg:()=>`<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(sz*1000)/1000})">${person(c,s,r,g,f,m)}</g>`}}
 const LAYERS={};
 function put(id,html,tr){LAYERS[id]=`<g id="L${id}"${tr===undefined?"":` transform="${tr}"`}>${html}</g>`}
 function frame(f){f=cl(f,0,DUR-.001);const k=TL.find(x=>f<x.t1)||TL[TL.length-1],s=k.s,tm=s.time||'day',out=s.bgSvg||OUTDOOR.includes(s.place);
@@ -767,14 +821,22 @@ function frame(f){f=cl(f,0,DUR-.001);const k=TL.find(x=>f<x.t1)||TL[TL.length-1]
  const live=(s.props||[]).filter(p=>k.li>=(p.from||0)&&k.li<=(p.to??99)),draw=p=>{const st=TL.find(x=>x.si==k.si&&x.li==(p.from||0)).t0,u=f-st;let dy=0,sc=p.scale||1;
   if(p.enter=='drop')dy=u<.32?-900*(1-(u/.32)**2):-22*Math.abs(Math.sin((u-.32)*14))*Math.exp(-(u-.32)*7);if(p.enter=='pop')sc*=u<.3?ez(u/.3)*1.12:1+.12*Math.exp(-(u-.3)*12);
   return`<g transform="translate(${p.x} ${n1((p.y||GY+20)+dy)}) scale(${sc.toFixed(3)})">${prop(p)}</g>`};
- const cast=Object.keys(k.st).map((id,i)=>actor(k,id,i,f)).filter(a=>a.x>-420&&a.x<1140);
- let fg=live.filter(p=>p.behind).map(draw).join('')+cast.slice().sort((a,b)=>a.depth-b.depth).map(a=>a.svg()).join('')+live.filter(p=>!p.behind).map(draw).join('');
+ const cast=Object.keys(k.st).map((id,i)=>actor(k,id,i,f)).filter(a=>a.x>-420&&a.x<1140&&!a.s.hidden);
+ // a door: the way out behind everyone, its leaf in front of whoever stands in it. "open" is the line on which it opens, or true
+ const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=doors.map(leaf);
+ let fg=D.map(d=>d.back).join('')+live.filter(p=>p.behind&&p.type!='door').map(draw).join('')+[...cast,...D].sort((a,b)=>a.depth-b.depth).map(a=>a.svg()).join('')+live.filter(p=>!p.behind&&p.type!='door').map(draw).join('');
  if(k.pass&&f>=k.pass.ta&&f<k.pass.tb){const w=a=>{const h=handAt(a.c,a.r,facing(a.s)||1);return[a.x+h[0]*a.sz,a.y+h[1]*a.sz]},A=cast.find(a=>a.id==k.pass.from),Z=cast.find(a=>a.id==k.pass.to),h=hold0({hold:k.pass.item});
   if(A&&Z){const u=ez((f-k.pass.ta)/(k.pass.tb-k.pass.ta)),p=along(w(A),w(Z),u);fg+=G(`translate(${n1(p[0])} ${n1(p[1]+6-14*Math.sin(u*Math.PI))}) scale(${(h.scale||.9)*(A.s.scale||1)})`,prop(h))}}
+ if(FRONT[s.place]&&!s.bgSvg)fg+=FRONT[s.place](tm,f,s);
+ // "thought": what someone is thinking of, an object or someone from the cast ("@miko")
+ cast.forEach(a=>{const b=a.s.thought;if(!b)return;const h=headOf(a.id,k.st[a.id]),sd=h.x<360?1:-1,y=Math.max(290,h.y-230),others=Object.keys(k.st).filter(q=>q!=a.id&&seen(k.st[q])).map(q=>headOf(q,k.st[q])),
+   spots=[h.x+sd*180,h.x+sd*60,h.x-sd*90,h.x-sd*190].map(v=>cl(v,140,580)),room=v=>Math.min(999,...others.map(o=>Math.hypot(o.x-v,(o.y-y)*1.1)-105*o.sc)),x=spots.find(v=>room(v)>135)??spots.slice().sort((p,q)=>room(q)-room(p))[0],u=ez((k.prev[a.id]||{}).thought&&k.li>0?1:(f-k.t0)/.4),who=typeof b=='string'&&b[0]=='@'?b.slice(1):null,o=who?null:typeof b=='string'?{type:b}:b;
+  const pos=`transform="translate(${n1(x)} ${n1(y+4*Math.sin(f*1.8))}) scale(${n1(u*100)/100})"`;fg+=`<g data-p="thought" ${pos}>${[[-70,10,56],[70,10,56],[-34,-44,58],[38,-42,58],[-30,46,56],[36,46,56]].map(q=>C(q[0],q[1],q[2]+4,INK)).join('')+[[-70,10,56],[70,10,56],[-34,-44,58],[38,-42,58],[-30,46,56],[36,46,56],[0,0,70]].map(q=>C(q[0],q[1],q[2],'#fff')).join('')}</g><g ${pos}>${(who?bust(who,84,72,80,'happy'):G(`translate(0 52) scale(${o.scale||1})`,prop(o)))}</g>`+C(n1(L(x,h.x,.6)),n1(L(y,h.y,.52)),15*u,'#fff',SK3)+C(n1(L(x,h.x,.76)),n1(L(y,h.y,.66)),9*u,'#fff',SK3)});
  put('fg',fg,tr(1));
  let o='';if(tm=='night')o+=R(0,0,W,H,'#101a4a',0,`opacity="${out?.2:.1}"`);
- if(tm=='rain'&&out)o+=rep(46,i=>{const y=((i*97+f*1500)%1500)-120,x=(i*61)%760-y*.12+80;return`<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-9 62" stroke="#e6f3fa" stroke-opacity=".5" stroke-width="3"/>`});
+ if(tm=='rain'&&(out||s.place=='jeep_drive'))o+=rep(46,i=>{const y=((i*97+f*1500)%1500)-120,x=(i*61)%760-y*.12+80;return`<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-9 62" stroke="#e6f3fa" stroke-opacity=".5" stroke-width="3"/>`});
  o+=R(0,0,W,H,'url(#vg)');
+ if(k.l.sound){const u=f-k.t0,q=.5+.5*Math.abs(Math.sin(u*11));o+=G(`translate(${k.l.soundX||360} ${k.l.soundY||250}) rotate(-6) scale(${n1((.9+.14*q)*100)/100})`,T(0,0,66,k.l.sound,'#f2c94c',`stroke="${INK}" stroke-width="13" stroke-linejoin="round" paint-order="stroke"`))}
  // scene changes: "fade" (time passes), "wipe" (meanwhile, elsewhere), "iris" (a punchline or a memory)
  const kind=x=>x&&(x.trans||(x.fade?'fade':'')),nx=k.next&&k.next.si!=k.si?k.next.s:null,inn=(f-k.s0)/.34,outT=(k.s1-f)/.22;let dark=0;
  if(k.si>0||kind(s)=='fade'){if(inn<1){if(kind(s)=='fade')dark=1-inn;if(kind(s)=='wipe')o+=P(`M${n1(L(-60,820,ez(inn)))} -20H1700V1300H${n1(L(-160,720,ez(inn)))}z`,STORY.accent||'#f2c94c');if(kind(s)=='iris')o+=`<path fill-rule="evenodd" d="M-10 -10H730V1290H-10zM360 640m${n1(-820*ez(inn))} 0a${n1(820*ez(inn))} ${n1(820*ez(inn))} 0 1 0 ${n1(1640*ez(inn))} 0a${n1(820*ez(inn))} ${n1(820*ez(inn))} 0 1 0 ${n1(-1640*ez(inn))} 0z"/>`}}
@@ -790,13 +852,22 @@ const wearName=w=>typeof w=='object'?w.outfit||'own mix':w;
 // words in a line that the picture should show: [word, what counts as shown]
 const SHOW=[[/\bpayong\b|\bumbrella\b/i,['umbrella','umbrella_closed']],[/\b(naka|na|maka|makaka)?tulog\b|\bnatutulog\b|\basleep\b|\bsleeping\b/i,['lie','desk_sleep']],[/\b(um|na|naka|uma)?upo\b/i,['sit','desk','desk_sleep','write']],[/\bnakahiga\b|\bhumiga\b/i,['lie']],
  [/\bluhod\b|\blumuhod\b|\bnakaluhod\b/i,['kneel']],[/\bnagmano\b|\bmano po\b/i,['mano']],[/\b(ni|na|yu)?yakap\b|\byumakap\b|\bniyakap\b/i,['hug']],[/\bkumakain\b|\bkumain\b|\bkinain\b/i,['eat','food','plate','baon']],[/\bnagsusulat\b|\bnagsulat\b/i,['write']],[/\bnagwawalis\b|\bnagwalis\b|\bwalis\b/i,['sweep','broom']],[/\bnagdasal\b|\bnagdadasal\b|\bnanalangin\b/i,['pray','kneel']],[/\btumakbo\b|\btumatakbo\b/i,['moves']],
- [/\bbigas\b|\bsako\b/i,['sack']],[/\bpera\b|\bbayad\b|\bsweldo\b/i,['money']],[/\bcellphone\b|\bphone\b/i,['phone']],[/\bsulat\b|\bliham\b/i,['letter','paper']],[/\blibro\b/i,['book']],[/\bbulaklak\b/i,['flowers']],[/\bregalo\b/i,['gift']],[/\bsusi\b/i,['key']],[/\blaptop\b/i,['laptop']],[/\bcake\b/i,['cake']],[/\bbaon\b/i,['baon']],[/\bdiploma\b/i,['diploma']],[/\bkahon\b/i,['box']],[/\bmedalya\b/i,['medal']],[/\bgamot\b/i,['medicine']],[/\bbisikleta\b/i,['bicycle']],[/\btricycle\b/i,['tricycle']],[/\bkalabaw\b/i,['carabao']],[/\baso\b/i,['dog']],[/\bpusa\b/i,['cat']],[/\bbasket\b/i,['basket']]];
+ [/\bbigas\b|\bsako\b/i,['sack']],[/\bpera\b|\bbayad\b|\bsweldo\b/i,['money']],[/\bcellphone\b|\bphone\b/i,['phone']],[/\bsulat\b|\bliham\b/i,['letter','letter_open','paper']],[/\blibro\b/i,['book']],[/\bbulaklak\b/i,['flowers']],[/\bregalo\b/i,['gift']],[/\bsusi\b/i,['key']],[/\blaptop\b/i,['laptop']],[/\bcake\b/i,['cake']],[/\bbaon\b/i,['baon']],[/\bdiploma\b/i,['diploma']],[/\bkahon\b/i,['box']],[/\bmedalya\b/i,['medal']],[/\bgamot\b/i,['medicine']],[/\bbisikleta\b/i,['bicycle']],[/\btricycle\b/i,['tricycle']],[/\bkalabaw\b/i,['carabao']],[/\baso\b/i,['dog']],[/\bpusa\b/i,['cat']],[/\bbasket\b/i,['basket']],
+ [/\btinapay\b|\bpandesal\b/i,['bread','groceries']],[/\bgatas\b/i,['milk','groceries','bottle']],[/\bsapatos\b/i,['shoes','shoebox','feet']],[/\btsinelas\b/i,['tsinelas','wears tsinelas','feet']],[/\bsobre\b/i,['letter','letter_open']],[/\blitrato\b|\blarawan\b/i,['photo']],
+ [/\bkumatok\b|\bkumakatok\b/i,['knock']],[/\bpinto\b/i,['door','doorstep']],[/\bmanibela\b/i,['drive','drive_hurt','slump']],[/\bdibdib\b/i,['chest','drive_hurt']],[/\bd[iy]?ya?ket\b|\bjacket\b/i,['wears jacket']],[/\bbinuksan\b.*\bsobre\b/i,['open']]];
+// where a line says we are. A place that contradicts it is the first thing a viewer notices
+const INDOORS=/\b(pumasok|nakapasok|(na)?sa loob|sala|kusina|kwarto|kuwarto|silid|sopa)\b/i,DRIVING=/\b(pinaandar|(nag|nagma|mag)maneho|manibela|pasahero)\b/i,FEEL=[[/\b(ngumiti|nakangiti|ngumingiti)\b/i,['happy','proud','love','laugh','shy','smug']],[/\b(umiyak|umiiyak|naiyak|luha)\b/i,['cry']],[/\b(nagulat|gulat)\b/i,['shock']],[/\b(natawa|tumawa)\b/i,['laugh','happy']]];
 const PEOPLE=[[/\b(titser|teacher|guro|ma'?am)\b/i,['teacher','principal']],[/\b(father|pari|padre)\b/i,['priest']],[/\b(pulis)\b/i,['police']],[/\b(doktor|doktora|doc)\b/i,['doctor']],[/\b(nurse|nars)\b/i,['nurse']],[/\bmagsasaka\b/i,['farmer']],[/\b(tindera|tindero)\b/i,['vendor']],[/\b(guard|gwardya)\b/i,['guard']],[/\btanod\b/i,['tanod']],[/\b(kapitan)\b/i,['kapitan']],[/\b(madre|sister)\b/i,['nun']]];
 function look(){const o=[],at=k=>`scene ${k.si+1} line ${k.li+1}`;
- TL.forEach(k=>{const v=[];Object.entries(k.st).forEach(([id,p])=>{v.push(p.pose);if(p.hold)v.push(p.hold.svg?'svg':p.hold.type||p.hold);if(k.prev[id]&&k.prev[id].x!=p.x)v.push('moves')});if(k.pass)v.push(hold0({hold:k.pass.item}).type);
-  (k.s.props||[]).forEach(p=>{if(k.li>=(p.from||0)&&k.li<=(p.to??99))v.push(p.svg?'svg':p.type)});if(k.s.bgSvg)v.push('svg');if(k.s.place=='farm')v.push('carabao');
-  SHOW.forEach(([re,w])=>{const m=k.l.say.match(re);if(m&&!w.some(x=>v.includes(x))&&!(v.includes('svg')&&w.some(x=>PROP[x])))o.push(`${at(k)}: says "${m[0]}" but the picture has no ${w.join(' / ')}`)});
+ TL.forEach(k=>{const v=[];Object.entries(k.st).forEach(([id,p])=>{v.push(p.pose);if(!seen(p))return;for(const h of[p.hold,p.pocket,p.thought])if(h){v.push(h.svg?'svg':h.type||h);if(h.on)v.push(h.on.type||h.on)}const g=outfitOf(STORY.cast[id],p,STORY);v.push('wears '+g.feet,'wears '+(g.over||''));if(k.prev[id]&&k.prev[id].x!=p.x)v.push('moves')});if(k.pass){const h=hold0({hold:k.pass.item});v.push(h.type);if(h.on)v.push(h.on.type||h.on)}v.push(k.cam.split(':')[0],k.s.place);
+  (k.s.props||[]).forEach(p=>{if(k.li>=(p.from||0)&&k.li<=(p.to??99)){v.push(p.svg?'svg':p.type);if(p.on)v.push(p.on.type||p.on)}});if(k.s.bgSvg)v.push('svg');if(k.s.place=='farm')v.push('carabao');
+  SHOW.forEach(([re,w])=>{const m=k.l.say.match(re);if(m&&!w.some(x=>v.includes(x))&&!(v.includes('svg')&&w.some(x=>PROP[x])))o.push(`${at(k)}: says "${m[0]}" but the picture has no ${w.join(' / ').replace('wears ','one wearing a ')}`)});
   const jobs=Object.keys(k.st).map(id=>STORY.cast[id].job);PEOPLE.forEach(([re,w])=>{const m=k.l.say.match(re);if(m&&!w.some(x=>jobs.includes(x)))o.push(`${at(k)}: says "${m[0]}" but nobody there has the job ${w.join(' / ')}`)});
+  const pl=k.s.place,on=Object.values(k.st).filter(seen),say=k.l.say;let m;
+  if((m=say.match(INDOORS))&&!k.s.bgSvg&&OUTDOOR.includes(pl)&&pl!='doorstep'&&pl!='plain')o.push(`${at(k)}: WRONG PLACE, says "${m[0]}" but "${pl}" is outdoors; use sala, kitchen, bedroom, classroom or another room`);
+  if(pl=='house'&&k.li==0&&on.some(p=>[...SEATED,'write','read','eat','lie'].includes(p.pose)))o.push(`${at(k)}: "house" shows the OUTSIDE of a house, but people sit, read, eat or sleep there; use sala, kitchen or bedroom if they are home`);
+  if((m=say.match(DRIVING))&&!k.s.bgSvg&&!/^jeep_/.test(pl))o.push(`${at(k)}: WRONG PLACE, says "${m[0]}" but nobody is driving; use place jeep_drive (driver's seat), jeep_in or jeep_road`);
+  FEEL.forEach(([re,w])=>{if((m=say.match(re))&&on.length&&!on.some(p=>w.includes(p.mood)))o.push(`${at(k)}: says "${m[0]}" but nobody looks ${w[0]}`)});
   if(k.l.who&&!seen(k.st[k.l.who]))o.push(`${at(k)}: ${k.l.who} speaks from outside the picture`)});
  // stillness: three lines in a row in which nobody moves, turns, changes pose, or picks anything up
  let run=0;TL.forEach((k,i)=>{const p=TL[i-1],key=x=>JSON.stringify(Object.entries(x.st).map(([id,s])=>[id,s.x,s.pose,s.face,s.hold]));run=p&&p.si==k.si&&key(p)==key(k)&&!k.pass?run+1:0;if(run==2)o.push(`${at(k)}: nobody has moved for three lines; give someone an action`)});
@@ -824,25 +895,26 @@ function dress(){const o=[],C0=STORY.cast,looks={};
  for(const i in jump)o.push(`scene ${i}: ${jump[i].join(', ')} changed clothes with no time in between; add "fade":true to the scene, or a "why"`);
  return o}
 const wardrobe=()=>STORY.scenes.map((s,i)=>`${i+1} ${s.place||'drawn place'}${s.time?', '+s.time:''}${s.event?', '+s.event:''}: `+((s.people||[]).map(p=>{const g=outfitOf(STORY.cast[p.id],p,STORY);return`${p.id} = ${g.is||wearName(p._wear.wear)} (${p._wear.why})`}).join('; ')||'nobody'));
-function check(){const e=[],has=(a,v,m)=>{if(v!==undefined&&v!==null&&!a.includes(v))e.push(`${m}: "${v}" is not one of ${a.join(', ')}`)},wearOk=(w,m)=>{const x=wearName(w);if(typeof w=='object'&&!w.outfit)return;if(w)has([...Object.keys(WEAR),...Object.keys(OLD),'uniform'],x,m)};
+function check(){const e=[],has=(a,v,m)=>{if(v!==undefined&&v!==null&&!a.includes(v))e.push(`${m}: "${v}" is not one of ${a.join(', ')}`)},wearOk=(w,m)=>{const x=wearName(w);if(typeof w=='object'&&!w.outfit)return;if(w)has([...Object.keys(WEAR),...Object.keys(OLD),'uniform'],x,m)},thoughtOk=(p,m)=>{for(const f of['thought','pocket']){const h=p[f];if(!h||h.svg)continue;const t=h.type||h;if(f=='thought'&&t[0]=='@'){if(!STORY.cast[t.slice(1)])e.push(`${m} thought: "${t.slice(1)}" is not in cast`)}else has(Object.keys(PROP),t,`${m} ${f}`)}};
  for(const id in STORY.cast){const c=STORY.cast[id],n='cast.'+id;c.id=id;has(HAIR,c.hair,n+'.hair');has(Object.keys(BODY),c.age,n+'.age');has(Object.keys(JOB),c.job,n+'.job');has(['m','f'],c.sex,n+'.sex');has(['slim','big','strong'],c.build,n+'.build');if(c.outfit)wearOk(c.outfit,n+'.outfit');for(const k in c.outfits||{})wearOk(c.outfits[k],`${n}.outfits.${k}`)}
  STORY.scenes.forEach((s,i)=>{const n=`scene ${i+1}`;if(!s.bgSvg)has(Object.keys(BG),s.place||'(missing)',n+' place');has(Object.keys(SKY),s.time,n+' time');has(Object.keys(EVENT),s.event,n+' event');has(['cut','fade','wipe','iris'],s.trans,n+' trans');if(s.decor)has(Object.keys(DECOR),s.decor,n+' decor');if(!s.lines?.length)e.push(n+': no lines');if(s.sign&&s.sign.length>20)e.push(n+': sign is over 20 characters');
   (s.props||[]).forEach(p=>{if(!p.svg)has(Object.keys(PROP),p.type,n+' prop');if(typeof p.x!='number')e.push(n+' prop needs x')});
-  const ids=(s.people||[]).map(p=>p.id);(s.people||[]).forEach(p=>{if(!STORY.cast[p.id])e.push(`${n}: "${p.id}" is not in cast`);if(p.wear)wearOk(p.wear,`${n} ${p.id} wear`)});
+  const ids=(s.people||[]).map(p=>p.id);(s.people||[]).forEach(p=>{if(!STORY.cast[p.id])e.push(`${n}: "${p.id}" is not in cast`);if(p.wear)wearOk(p.wear,`${n} ${p.id} wear`);thoughtOk(p,`${n} ${p.id}`)});has(Object.keys(PACE),s.jeep,n+' jeep');if(s.driver&&!STORY.cast[s.driver])e.push(`${n}: driver "${s.driver}" is not in cast`);
   (s.lines||[]).forEach((l,j)=>{const m=`${n} line ${j+1}`;if(!l.say)e.push(m+': say is empty');if(l.who&&!ids.includes(l.who))e.push(`${m}: speaker "${l.who}" is not in people`);for(const d in l.set||{})if(!ids.includes(d))e.push(`${m}: set "${d}" is not in people`);
+   has(Object.keys(PACE),l.jeep,m+' jeep');for(const d in l.set||{})thoughtOk(l.set[d],`${m} ${d}`);
    if(l.give){for(const q of['from','to'])if(!ids.includes(l.give[q]))e.push(`${m}: give ${q} "${l.give[q]}" is not in people`);if(l.give.what){const h=hold0({hold:l.give.what});if(!h.svg)has(Object.keys(PROP),h.type,m+' give what')}}
-   const[sh,w='']=(l.cam||s.cam||'wide').split(':');has(['wide','medium','close','two','item'],sh,m+' cam');if(sh=='item')has(Object.keys(PROP),w,m+' cam item');else if(w)w.split(',').forEach(x=>{if(!ids.includes(x))e.push(`${m}: cam target "${x}" is not in people`)})})});
+   const[sh,w='']=(l.cam||s.cam||'wide').split(':');has(['wide','medium','close','two','item','feet','hands'],sh,m+' cam');if(sh=='item')has(Object.keys(PROP),w,m+' cam item');else if(w)w.split(',').forEach(x=>{if(!ids.includes(x))e.push(`${m}: cam target "${x}" is not in people`)})})});
  if(e.length)return e;build();
  TL.forEach(k=>{const m=`scene ${k.si+1} line ${k.li+1}`,v=Object.entries(k.st);v.forEach(([id,p])=>{has(MOODS,p.mood,`${m} ${id} mood`);has(POSES,p.pose,`${m} ${id} pose`);if(p.hold){const h=hold0(p);if(!h.svg)has(Object.keys(PROP),h.type,`${m} ${id} hold`)}
    if(seen(p)&&(p.pose=='lie'?Math.abs(p.x-360)>355-280*szOf(id,p):p.x<105||p.x>615))e.push(p.pose=='lie'?`${m}: ${id} lies across the picture and is cut by the edge (use x 360, or a smaller scale)`:`${m}: ${id} at x=${p.x} is cut by the edge (use 120-600, or -200/920 for off screen)`)});
   if(k.pass){const g=Math.abs(k.st[k.pass.from].x-k.st[k.pass.to].x);if(g>400)e.push(`${m}: ${k.pass.from} and ${k.pass.to} are ${g} apart, too far to hand something over (use 240 to 380)`)}
-  v.forEach(([a,p],i)=>v.slice(i+1).forEach(([b,q])=>{const hug=p.pose=='hug'||q.pose=='hug'||p.pose=='mano'||q.pose=='mano',g=(half(a,p)+half(b,q))*(hug?.85:1);if(Math.abs((p.y||0)-(q.y||0))<90*Math.min(p.scale||1,q.scale||1)&&Math.abs(p.x-q.x)<g&&Math.abs(p.x)<870&&p.x>-150)e.push(`${m}: ${a} and ${b} overlap (${Math.abs(p.x-q.x)} apart, need ${Math.ceil(g)})`)}))});
+  v.forEach(([a,p],i)=>v.slice(i+1).forEach(([b,q])=>{const skip=!seen(p)||!seen(q),hug=p.pose=='hug'||q.pose=='hug'||p.pose=='mano'||q.pose=='mano',g=(half(a,p)+half(b,q))*(hug?.85:1);if(!skip&&Math.abs((p.y||0)-(q.y||0))<90*Math.min(p.scale||1,q.scale||1)&&Math.abs(p.x-q.x)<g&&Math.abs(p.x)<870&&p.x>-150)e.push(`${m}: ${a} and ${b} overlap (${Math.abs(p.x-q.x)} apart, need ${Math.ceil(g)})`)}))});
  return e}
 /* measured on the drawn picture at time t */
 function audit(t,box0){const k=frame(t),o=[],m=`scene ${k.si+1} line ${k.li+1}`,box=e=>e.getBoundingClientRect(),area=b=>b.width*b.height,cross=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
  const F=box(box0),all=[...box0.querySelectorAll('#Lfg [data-h],#Lfg [data-p]')],[shot,w='']=k.cam.split(':'),main=new Set([...w.split(','),k.l.who].filter(Boolean)),cap=box0.querySelector('#cap');
  const heads=all.filter(e=>e.dataset.h),moving=id=>k.prev[id]&&k.prev[id].x!=k.st[id].x;
- heads.forEach(e=>{const id=e.dataset.h,b=box(e),p=k.st[id],key=main.has(id)||shot=='wide';if(!key||!seen(p)||moving(id))return;
+ heads.forEach(e=>{const id=e.dataset.h,b=box(e),p=k.st[id],key=!/^(feet|hands|item)$/.test(shot)&&(main.has(id)||shot=='wide');if(!key||!seen(p)||moving(id))return;
   const cut=1-cross(b,F)/area(b);if(cut>.14)o.push(`${m}: ${id}'s head is ${Math.round(cut*100)}% outside the picture`);
   if(cap&&cross(b,box(cap))/area(b)>.12)o.push(`${m}: the caption covers ${id}'s face`);
   all.slice(all.indexOf(e)+1).forEach(x=>{if(e.contains(x))return;const c=cross(b,box(x))/area(b),n=x.dataset.h||x.dataset.p;if(c>(x.dataset.h?.3:.34)&&!/umbrella|balloons|broom|guitar|cane/.test(n))o.push(`${m}: ${n} covers ${Math.round(c*100)}% of ${id}'s head`)})});
