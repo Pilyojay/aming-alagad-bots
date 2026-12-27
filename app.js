@@ -33,17 +33,22 @@ function nextSlot(){const used=new Set(vids().map(v=>v.slot));return slotsFrom(1
 
 /* ---------- drawing a story ---------- */
 const XS=new XMLSerializer(),DP=new DOMParser();
-async function picture(eng,t){ // markup goes through an inert parser, then into an image, so nothing in a story can run
+/* the 3D look: stage3d.js is about 900 KB, so it loads only when a video uses it */
+let D3=null;const NO3D='This phone or browser cannot draw 3D. Choose 2D, then film the video again.';
+const load3D=()=>D3??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='stage3d.js';s.onload=()=>ok(window.Stage3D);s.onerror=()=>{D3=null;s.remove();no({say:'The 3D part did not load. Check your connection, then try again.'})};document.head.append(s)});
+async function start3D(eng){const m=await load3D();if(!eng.s3)try{eng.s3=m.stage3d(eng)}catch(e){console.error(e);throw{say:NO3D}}return eng.s3}
+const end3D=e=>{e?.s3?.dispose();if(e)e.s3=null};
+async function picture(eng,t){if(eng.is3D)return(await start3D(eng)).draw(t); // markup goes through an inert parser, then into an image, so nothing in a story can run
  const doc=DP.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280">${eng.frame(t)}</svg>`,'text/html');
  const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(XS.serializeToString(doc.querySelector('svg')));await im.decode();return im}
 const cx=$('cv').getContext('2d');let eng=null,pos=0,playing=false,drawing=false,want=false;
-async function draw(){if(!eng)return;if(drawing){want=true;return}drawing=true;try{const im=await picture(eng,pos);cx.drawImage(im,0,0,720,1280)}catch{}drawing=false;$('seek').value=pos/eng.duration*1000;if(want){want=false;draw()}}
+async function draw(){if(!eng)return;if(drawing){want=true;return}drawing=true;try{const im=await picture(eng,pos);cx.drawImage(im,0,0,720,1280)}catch(e){if(eng.is3D&&!job){eng.is3D=false;want=true;toast(e?.say||NO3D)}}drawing=false;$('seek').value=pos/eng.duration*1000;if(want){want=false;draw()}}
 function loop(l){if(!playing)return;const n=performance.now();if(!drawing){pos=src?src.from+(ac.currentTime-src.at):pos+Math.min(.25,(n-l)/1000);l=n;if(pos>=eng.duration){pos=0;setPlay(false)}draw()}requestAnimationFrame(()=>loop(l))}
 let ac=null,src=null;
 function hush(){if(src){try{src.stop()}catch{}src=null}}
 function setPlay(p,buf){hush();playing=p&&!!eng;if(playing&&buf){ac??=new AudioContext();ac.resume();src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.from=pos;src.at=ac.currentTime;src.start(0,Math.min(pos,buf.duration))}$('play').textContent=playing?'Pause':'Play';if(playing)loop(performance.now())}
-function show(story){const e=storyEngine(story);if(e.errors.length)return e.errors;eng=e;pos=Math.min(1,e.duration/2);setPlay(false);draw();return null}
-function openVideo(id){cur=id;const v=V.get(id);if(v?.story&&!show(JSON.parse(v.story)))$('pinfo').textContent=`${v.title}, ${Math.round(eng.duration)} seconds, ${v.sound?'with voice':'no voice yet'}`;else{cur=null;show(EXAMPLE_STORY);$('pinfo').textContent=`Example: ${EXAMPLE_STORY.title}, from your pinoy story skill`}drawLines();render()}
+function show(story,style){const e=storyEngine(story);if(e.errors.length)return e.errors;end3D(eng);eng=e;e.is3D=style=='3d';pos=Math.min(1,e.duration/2);setPlay(false);draw();return null}
+function openVideo(id){cur=id;const v=V.get(id);if(v?.story&&!show(JSON.parse(v.story),v.style))$('pinfo').textContent=`${v.title}, ${Math.round(eng.duration)} seconds, ${v.sound?'with voice':'no voice yet'}`;else{cur=null;show(EXAMPLE_STORY);$('pinfo').textContent=`Example: ${EXAMPLE_STORY.title}, from your pinoy story skill`}drawLines();render()}
 
 /* ---------- filming to MP4 ---------- */
 async function codec(bitrate){const base={width:720,height:1280,bitrate,framerate:24};
@@ -77,8 +82,8 @@ async function filmStory(e,signal,tick,voice){
  const c=document.createElement('canvas');c.width=720;c.height=1280;const g=c.getContext('2d'),n=Math.ceil(e.duration*24);let thumb=null;const ti=Math.floor(Math.min(1.2,e.duration/2)*24);
  try{for(let i=0;i<n;i+=6){ // decode a few frames side by side
    if(signal.aborted)throw{code:'cancelled'};if(bad)throw bad;
-   const ims=await Promise.all(Array.from({length:Math.min(6,n-i)},(_,k)=>picture(e,(i+k)/24)));
-   for(let k=0;k<ims.length;k++){g.drawImage(ims[k],0,0,720,1280);const f=new VideoFrame(c,{timestamp:Math.round((i+k)*1e6/24),duration:Math.round(1e6/24)});enc.encode(f,{keyFrame:(i+k)%48==0});f.close();if(i+k==ti)thumb=await small(c)}
+   const ims=e.is3D?Array(Math.min(6,n-i)).fill(null):await Promise.all(Array.from({length:Math.min(6,n-i)},(_,k)=>picture(e,(i+k)/24)));
+   for(let k=0;k<ims.length;k++){if(e.is3D&&signal.aborted)throw{code:'cancelled'};g.drawImage(ims[k]||await picture(e,(i+k)/24),0,0,720,1280);const f=new VideoFrame(c,{timestamp:Math.round((i+k)*1e6/24),duration:Math.round(1e6/24)});enc.encode(f,{keyFrame:(i+k)%48==0});f.close();if(i+k==ti)thumb=await small(c)}
    cx.drawImage(c,0,0);tick((i+ims.length)/n);while(enc.encodeQueueSize>12&&!bad)await wait(4)}
   await enc.flush();if(bad)throw bad;if(voice)await addSound(mux,voice,snd,e.duration);mux.finalize()}finally{if(enc.state!='closed')enc.close()}
  return{blob:new Blob([target.buffer],{type:'video/mp4'}),thumb,h264:pick.m=='avc'}}
@@ -116,19 +121,25 @@ const local_files=new Map();
 async function filmInto(id,signal){let v=V.get(id);stage('film','Filming',0);
  const voice=v.sound?await getVoice(v).catch(()=>null):null;if(v.sound&&!voice)throw{say:'The voice file is missing. Add it again in the Film Bot panel.'};
  const st=JSON.parse(v.story);if(voice&&!heard(st)){stage('film','Matching the subtitles to the voice',0);await wait(30);if(sync(st,voice)){v={...V.get(id),story:JSON.stringify(st),timed:voice.duration};await save(v)}else log('check',`The app could not hear the pauses in the voice of "${v.title}", so its subtitles may be a little off.`)}
- const e=storyEngine(st),from=v.story;
- const f=await filmStory(e,signal,k=>stage('film',`Filming${voice?' with voice':''}, ${Math.round(k*100)}%`,k),voice);local_files.set(id,f.blob);
+ const e=storyEngine(st),from=v.story,style=v.style||'2d';e.is3D=style=='3d';if(e.is3D){stage('film','Building the 3D places',0);end3D(eng)}let f;
+ try{f=await filmStory(e,signal,k=>stage('film',`Filming${e.is3D?' in 3D':''}${voice?' with voice':''}, ${Math.round(k*100)}%`,k),voice)}finally{end3D(e)}
+ local_files.set(id,f.blob);
  stage('keep','Putting the video away',1);const old=[v.file,v.thumb],file=await keep(f.blob),thumb=await keep(f.thumb);const n=V.get(id);if(!n)return;
- await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from,vp9:!f.h264,sndok:true,slot:n.slot||nextSlot()});
+ await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from||(n.style||'2d')!=style,vp9:!f.h264,sndok:true,slot:n.slot||nextSlot()});
  log('film',`Filmed "${n.title}", ${Math.round(e.duration)} seconds.`);if(!n.slot&&V.get(id).slot)log('schedule',`"${n.title}" goes out ${when(V.get(id).slot)}.`);
  if(assets)old.filter(Boolean).forEach(o=>assets.delete(o).catch(()=>{}));if(!f.h264)toast('Made with VP9. TikTok may refuse it, so use Chrome on a computer.')}
 $('gen').onclick=()=>{const topic=$('topic').value.trim();if(!topic){toast('Type a story topic first.');$('topic').focus();return}
  $('dlg').close();
- run(async sig=>{stage('write','Thinking of a story',0);const secs=+$('secs').value;
+ const style=look;run(async sig=>{stage('write','Thinking of a story',0);const secs=+$('secs').value;
   const voice=$('withvoice').checked&&!!mcp,own=topic.length>250,n=secs/(voice?2.4:2.8);
   const{story,post}=await writeStory(`Write a new story that lasts ${secs} seconds: ${Math.round(n)} to ${Math.round(n*1.12)} lines of about 36 letters each, in ${Math.max(3,Math.round(secs/8))} or more scenes. This length wins over any other length in the rules. ${secs>90?'Fill it with more events and turns, not with slower telling. ':''}If the person gives their own script, its length wins.${$('mood').value?' Mood: '+$('mood').value.toLowerCase()+'.':''}\nTopic, or the person's own script (then keep their words):\n${topic}`,sig,own?0:secs,voice);
-  const id=nid();await save({id,created:Date.now(),source:'story',topic,title:String(story.title||topic).slice(0,90),story:JSON.stringify(story),caption:String(post.caption||''),tags:String(post.tags||''),slot:null,posted:false,file:null,thumb:null,stale:true});
+  const id=nid();await save({id,created:Date.now(),source:'story',topic,title:String(story.title||topic).slice(0,90),story:JSON.stringify(story),style,caption:String(post.caption||''),tags:String(post.tags||''),slot:null,posted:false,file:null,thumb:null,stale:true});
   log('generate',`Finished the story "${V.get(id).title}", ${story.scenes.length} scenes.`);const took=Math.round(spoken(story,storyEngine(story),voice));if(!own&&took<secs*.9)log('check',`"${V.get(id).title}" came out about ${took} seconds, shorter than the ${secs} you chose.`);log('caption',`Caption ready for "${V.get(id).title}".`);openVideo(id);$('topic').value='';keepDraft();let vbad=null;if($('withvoice').checked&&mcp)try{await makeVoice(id,sig);vbad=await addVoice(id,sig)}catch(e){if(e?.code=='cancelled')throw e;vbad=why(e);log('film',vbad)}await filmInto(id,sig);openVideo(id);toast(vbad||'Your video is filmed, captioned and scheduled.');if(!$('dlg').open)go('film')})};
+/* 2D or 3D: one choice for new videos, one for the video that is open */
+let look='2d';try{if(localStorage.getItem('alagad-look')=='3d')look='3d'}catch{}
+const press=(id,s)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.look==s));press('newlook',look);
+$('newlook').onclick=e=>{const s=e.target.closest('button')?.dataset.look;if(!s)return;look=s;press('newlook',s);try{localStorage.setItem('alagad-look',s)}catch{}if(s=='3d')load3D().catch(e=>toast(e.say))};
+$('look').onclick=async e=>{const s=e.target.closest('button')?.dataset.look,v=V.get(cur);if(!s||job||!v?.story||s==(v.style||'2d'))return;await save({...v,style:s,stale:true});if(s=='3d')toast('Building the 3D preview');openVideo(v.id)};
 $('stop').onclick=()=>{job?.abort();$('stop').disabled=true};
 $('film').onclick=()=>run(async sig=>{const id=cur;await filmInto(id,sig);openVideo(id)});
 /* voice: ElevenLabs reads the story and returns word times. The page cannot fetch the MP3, so ElevenLabs' own sandbox makes a small copy and prints it
@@ -193,10 +204,10 @@ async function makeVoice(id,signal){if(!mcp)throw{say:'ElevenLabs works only whe
  try{let r=reply(await askVoice({prompt:say(st).map(l=>l.say).join(' '),model_id:$('model').value,voice_id:who,generations_count:1},signal)),got=null;
   for(let i=0;i<60&&!got;i++){await wait(Math.max(3,r.poll_after_seconds||3)*1000);if(signal.aborted)throw{code:'cancelled'};stage('voice','Recording the voice',Math.min(.9,.3+i*.06));const s=reply(await mcp.callTool(EL,'creative_get_flow_run_status',{flow_id:r.flow_id,session_ids:r.session_ids},{signal,cache:false}));if(s.has_failures)throw{say:'ElevenLabs could not record this story. Try the other voice.'};if(s.all_completed)got=s.media?.find(m=>m.kind=='audio')||{}}
   const link=got?.master_url||got?.url;if(!/^https:\/\//.test(link||''))throw{say:'The voice is taking long. Look for it in your ElevenLabs history, then add the MP3 here.'};
-  voices.delete(id);const now=V.get(id);await save({...now,story:JSON.stringify(align(JSON.parse(now.story),got.words,got.duration_secs)),timed:got.duration_secs,vlink:link,sound:false,stale:true,verr:null});log('film',`Voice recorded for "${v.title}", ${Math.round(got.duration_secs)} seconds.`)}catch(e){const w=elWhy(e,say(st).map(l=>l.say).join(' ').length*($('model').value=='eleven_v4'?1:.5)|0);if(w?.say&&V.get(id))await save({...V.get(id),verr:w.say});throw w}}
+  voices.delete(id);const now=V.get(id);await save({...now,story:JSON.stringify(align(JSON.parse(now.story),got.words,got.duration_secs)),timed:got.duration_secs,vlink:link,sound:false,stale:true,verr:null});log('film',`Voice recorded for "${v.title}", ${Math.round(got.duration_secs)} seconds.`)}catch(e){const w=elWhy(e,say(st).map(l=>l.say).join(' ').length);if(w?.say&&V.get(id))await save({...V.get(id),verr:w.say});throw w}}
 $('mkvoice').onclick=()=>{const id=cur;run(async sig=>{const v=V.get(id);if(v.sound||!genId(v))await makeVoice(id,sig);const bad=await addVoice(id,sig);openVideo(id);if(bad)return toast(bad);await filmInto(id,sig);openVideo(id);toast('Done. Your video has sound.')}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)})};
 try{$('model').value=localStorage.getItem('alagad-model')||'eleven_v4'}catch{}if(!$('model').value)$('model').value='eleven_v4';
-const genCost=()=>$('gcost').textContent=Math.round(+$('secs').value*PACE*($('model').value=='eleven_v4'?1:.5)/50)*50;
+const genCost=()=>$('gcost').textContent=Math.round(+$('secs').value*PACE/50)*50;
 $('model').onchange=()=>{try{localStorage.setItem('alagad-model',$('model').value)}catch{}genCost();render()};
 $('secs').onchange=()=>{try{localStorage.setItem('alagad-secs',$('secs').value)}catch{}genCost()};
 try{const n=localStorage.getItem('alagad-secs');if([...$('secs').options].some(o=>o.value==n))$('secs').value=n}catch{}genCost();
@@ -294,7 +305,7 @@ let zoom=1;const setZoom=z=>{const s=$('scroll'),c=(s.scrollLeft+s.clientWidth/2
 function handText(){const pick=open().filter(v=>v.caption&&v.slot&&!skip.has(v.id)).sort((a,b)=>a.slot-b.slot);if(!pick.length)return'';
  return`Help me schedule ${pick.length==1?'this video':'these '+pick.length+' videos'} on ${S.platforms.join(', ')||'my accounts'}. I am signed in to them in this Chrome.\n\nFor each video and each platform:\n1. Open that platform's upload page.\n2. Ask me to choose the file named below, and wait until I say it is uploaded.\n3. Fill in the caption exactly as written.\n4. Set the date and time with the platform's own scheduler. If it has none, tell me.\n5. Stop before the final Schedule or Post button, show me what you filled in, and wait for my yes.\nAt the end, list what was scheduled and what was not.\n\nTimes are in ${Intl.DateTimeFormat().resolvedOptions().timeZone}.\n\n`+pick.map((v,i)=>`Video ${i+1}\nFile: ${v.file?slug(v):v.name||slug(v)}\nTitle: ${v.title}\nTime: ${when(v.slot)}, ${new Date(v.slot).getFullYear()}\nCaption:\n${full(v)}`).join('\n\n')}
 function render(){for(const k of IDS)$('p-'+k).hidden=k!=tab;bubbles();const all=vids(),a=open(),v=V.get(cur),busy=job?' disabled':'';
- $('gen').disabled=!!job||!ready;$('pick').disabled=!!job||!ready;$('edit').hidden=!v?.story;$('noedit').hidden=!!v?.story;$('film').disabled=$('rewrite').disabled=!!job;$('film').textContent=v?.file?'Film again':'Film it';$('film').classList.toggle('go',!!v?.stale);$('dl').hidden=!v?.file;$('undo').hidden=!before||before.id!=cur;$('mkvoice').disabled=$('addvoice').disabled=!!job;if(v?.story){const n=say(JSON.parse(v.story)).map(l=>l.say).join(' ').length;$('mkvoice').textContent=v.sound?'Make the voice again':genId(v)?'Add the voice':'Make voice';$('vcost').textContent=v.sound?'This video has a voice.':v.vlink?'The voice is recorded but not in the video yet. '+(v.verr||'Adding it does not record it again.'):(v.verr?`No sound yet. ${v.verr} `:'')+`This uses about ${$('model').value=='eleven_v4'?n:Math.ceil(n/2)} ElevenLabs credits.`;$('vlink').hidden=!v.vlink||v.sound;if(v.vlink?.startsWith('https://'))$('vlink').href=v.vlink;$('mkvoice').classList.toggle('go',!!v.vlink&&!v.sound&&!v.verr);$('vlink').classList.toggle('go',!!v.verr)}
+ $('gen').disabled=!!job||!ready;$('pick').disabled=!!job||!ready;$('edit').hidden=!v?.story;$('noedit').hidden=!!v?.story;$('film').disabled=$('rewrite').disabled=!!job;$('film').textContent=v?.file?'Film again':'Film it';$('film').classList.toggle('go',!!v?.stale);$('dl').hidden=!v?.file;$('undo').hidden=!before||before.id!=cur;$('mkvoice').disabled=$('addvoice').disabled=!!job;if(v?.story){press('look',v.style||'2d');$('look').querySelectorAll('button').forEach(b=>b.disabled=!!job);const n=say(JSON.parse(v.story)).map(l=>l.say).join(' ').length;$('mkvoice').textContent=v.sound?'Make the voice again':genId(v)?'Add the voice':'Make voice';$('vcost').textContent=v.sound?'This video has a voice.':v.vlink?'The voice is recorded but not in the video yet. '+(v.verr||'Adding it does not record it again.'):(v.verr?`No sound yet. ${v.verr} `:'')+`This uses about ${n} ElevenLabs credits.`;$('vlink').hidden=!v.vlink||v.sound;if(v.vlink?.startsWith('https://'))$('vlink').href=v.vlink;$('mkvoice').classList.toggle('go',!!v.vlink&&!v.sound&&!v.verr);$('vlink').classList.toggle('go',!!v.verr)}
  if(document.activeElement!=$('rules'))$('rules').value=S.rules;
  put('list',all.map(v=>`<div class="item" data-k="${v.id}"><div class="vid"><button class="pic" data-a="${v.file?'watch':'open'}" data-id="${v.id}" aria-label="${v.file?'Play':'Open'} ${esc(v.title)}">${thumb(v)}${v.file?'<i></i>':''}</button><div><button class="t" data-a="${v.file?'watch':'open'}" data-id="${v.id}">${esc(v.title)}</button><div class="steps"><span class="${v.source=='story'?v.file&&!v.stale?'y':'':'y'}">${v.source=='story'?v.file?v.stale?'Changed':'Filmed':'Not filmed':'Loaded'}</span><span class="${v.caption?'y':''}">${v.caption?'Captioned':'No caption'}</span><span class="${v.posted||v.slot?'y':''}">${v.posted?'Posted':v.slot?esc(when(v.slot)):'No time'}</span></div>${asking==v.id?`<div class="row"><span>Delete for good?</span><button class="b" data-a="del" data-id="${v.id}">Delete</button><button class="b" data-a="nodel">Keep</button></div>`:`<div class="row">${v.file?`<button class="b" data-a="dl" data-id="${v.id}">Save video</button>`:''}<button class="b" data-a="open" data-id="${v.id}">Edit</button><button class="lnk" data-a="ask" data-id="${v.id}"${busy}>Delete</button></div>`}</div></div></div>`).join(''));
  const none='<p>No videos yet. Ask the Story Bot for one, or give yours to the Loader Bot.</p>';

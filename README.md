@@ -9,18 +9,11 @@ A video bots app with a pixel-art office. Type a story topic and the bots write 
 | `index.html` | The page and its styles |
 | `app.js` | The bots, panels, workflow, schedule, voice and filming |
 | `office.js` | The isometric office and the walking robots |
-| `engine.js` | The cartoon engine, which draws every story |
+| `engine.js` | The cartoon engine and story rules, made from the pinoy-story-animation skill |
+| `stage3d.js` | The 3D look, loaded only when a video uses it. Built from the `3d` folder, which has its own README |
 | `muxer.js` | mp4-muxer 5.2.2 (MIT), writes the MP4 file |
 | `standalone.js` | Saves to the browser when the page runs outside Claude |
-| `vercel.json` | Tells Vercel to serve these files as they are |
-
-## Change it
-
-Live website: https://aming-alagad-bots.vercel.app
-
-Make your change on a new branch and open a pull request. Vercel gives each pull request its own preview link. Merging into `main` updates the live website.
-
-This code is public, and so is its history. Never commit a password or an API key.
+| `build_engine.py` | Rebuilds `engine.js` from a copy of github.com/Pilyojay/pinoy-story-animation. The usage is at the top of the file |
 
 ## Run it
 
