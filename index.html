@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aming Alagad bots</title>
+<meta name="claude:search" content="A video bots office: seven small robots walk, chat and work at desks in a pixel-art office, and each opens its own panel. Type a story topic and they write a Tagalog cartoon, film it to MP4 with an ElevenLabs voice, caption it and give it a posting time. Has an office view, a connected workflow view and a live bot log. Other names: story video generator, content scheduler, social media bot office.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#15131d;--stage:#1e1b2a;--card:#292538;--field:#1b1826;--line:#4a4463;--ink:#f6f1e6;--soft:#b9b1cc;--go:#f0563c;--goink:#1d0703;--flow:#5fd38a;--warn:#ffc46b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Pixelify Sans",Figtree,sans-serif;font-weight:700;line-height:1.05;margin:0}h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:24px}h3{font-size:16px;margin:0}p{margin:0}
+.wrap{max-width:1360px;margin:0 auto;padding-inline:max(16px,2vw)}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding-block:14px}header p{color:var(--soft);flex:1 1 180px}
+.seg{display:flex;background:var(--stage);border:1px solid var(--line);border-radius:10px;padding:3px}.seg button{all:unset;cursor:pointer;padding:0 16px;min-height:44px;display:flex;align-items:center;border-radius:7px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 290px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--stage)}
+#stage{position:relative}
+#scroll{overflow:auto;scrollbar-width:thin}#world{position:relative;width:calc(100%*var(--zoom,1));margin:auto}
+#office{display:block;width:100%;height:auto;image-rendering:pixelated}
+.tag{all:unset;position:absolute;left:0;top:0;cursor:pointer;width:70px;margin-left:-35px;display:grid;justify-items:center;align-content:end;will-change:transform}
+.tag i{display:block;height:62px;width:50px}.tag b{font-size:13px;line-height:1;padding:3px 7px;border-radius:6px;background:#15131dd9;white-space:nowrap}
+.tag:hover b{background:var(--ink);color:var(--bg)}
+.tag span{position:absolute;bottom:calc(100% - 4px);width:max-content;max-width:170px;background:var(--ink);color:#1b1826;border-radius:9px;padding:5px 10px;font-size:13px;line-height:1.25;font-weight:600;text-align:center;pointer-events:none}
+.tag.busy span{background:var(--flow)}.tag:has(span:not([hidden])){z-index:3}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+#flow{position:relative;background-image:radial-gradient(#4a4463 1.2px,transparent 1.4px);background-size:22px 22px;padding:26px 22px 34px;min-height:100%}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#wires path{fill:none;stroke:var(--flow);stroke-width:3;stroke-linecap:round}#wires .soft{stroke:var(--warn);stroke-dasharray:3 8}
+#wires .on{stroke-dasharray:10 8}@media(prefers-reduced-motion:no-preference){#wires .on{animation:run .6s infinite linear}}@keyframes run{to{stroke-dashoffset:-18}}
+#cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 44px;position:relative;align-items:end}
+.node{display:grid;gap:12px}@media(min-width:1001px){.node{grid-column:var(--c);grid-row:var(--r)}}
+.bubble{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.bubble::after{content:"";position:absolute;left:24px;bottom:-7px;width:12px;height:12px;background:inherit;border:solid var(--line);border-width:0 1px 1px 0;transform:rotate(45deg)}
+.card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}.card:hover{border-color:var(--ink)}.busy .card{border-color:var(--flow);box-shadow:0 0 0 2px var(--flow)}
+.who{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:start}.who b{display:block;line-height:1.2}.who small,.s{color:var(--soft);font-size:14px}.face{image-rendering:pixelated;width:40px;height:50px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{background:var(--field);border:1px solid var(--line);border-radius:7px;padding:3px 8px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips .full{border-color:var(--flow);color:var(--flow)}
+#log{border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr);position:relative}#log h2{padding:14px 16px 10px;font-size:20px}
+#loglist{position:absolute;inset:48px 0 0;overflow:auto;padding:0 16px 14px;display:grid;gap:12px;align-content:start;scrollbar-width:thin}.ev{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.ev img{width:28px;height:35px;image-rendering:pixelated}.ev small{color:var(--soft);font-size:13px}
+#status{grid-column:1/-1;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 16px;background:var(--card)}#status>img{width:32px;height:40px;image-rendering:pixelated}#mgr{flex:1 1 220px}#prog{flex:1 1 260px;display:flex;gap:12px;align-items:center}#prog>div:first-child{flex:1}
+#vids{padding-block:28px 56px}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 28px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--stage);color:var(--ink);padding:0;width:min(860px,calc(100vw - 20px));max-height:calc(100dvh - 24px);overflow:auto}dialog::backdrop{background:#0b0911b8}
+#dh{position:sticky;top:0;z-index:4;background:var(--card);border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 16px}#dh img{width:44px;height:55px;image-rendering:pixelated}#dstat{color:var(--flow);font-weight:600;font-size:14px}
+dialog section{padding:18px 16px 24px;display:grid;gap:16px;align-content:start}
+.gen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);gap:24px;align-items:start}
+.col{display:grid;gap:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}.row>label{flex:1 1 130px}label.tick{display:flex;gap:8px;align-items:center;flex:0 0 auto;min-height:44px}
+input,textarea,select{font:16px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-height:44px}
+textarea{resize:vertical}input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--flow)}input[type=range]{padding:0;border:0;background:none;accent-color:var(--go)}input[type=time]{width:135px}
+a.b{text-decoration:none;display:inline-flex;align-items:center}.b{font:600 16px/1.2 Figtree,system-ui,sans-serif;min-height:44px;min-width:44px;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}button.go{background:var(--go);border-color:var(--go);color:var(--goink)}button:disabled{opacity:.5;cursor:default}button.day[aria-pressed=true]{background:var(--flow);border-color:var(--flow);color:#06200f}
+:focus-visible{outline:3px solid #fff!important;outline-offset:2px}
+.err{color:#ff9a86;font-weight:600;flex:1 1 100%}
+canvas#cv{display:block;width:100%;aspect-ratio:9/16;border-radius:12px;background:#000}
+.bar{height:10px;border-radius:5px;background:var(--field);overflow:hidden}.bar i{display:block;height:100%;background:var(--flow)}
+.item{display:grid;gap:10px;padding-block:14px;border-top:1px solid var(--line)}.vid{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;align-items:start}
+.th{width:54px;aspect-ratio:9/16;border-radius:6px;object-fit:cover;background:var(--card);display:block}
+.t{all:unset;cursor:pointer;font-weight:700;overflow-wrap:anywhere}.t:hover{text-decoration:underline}
+.steps{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;color:var(--soft)}.steps .y{color:var(--flow);font-weight:600}
+.lnk{all:unset;cursor:pointer;color:var(--soft);font-size:14px;text-decoration:underline;padding-block:10px}
+.drop{border:2px dashed var(--soft);border-radius:12px;padding:22px;text-align:center;display:grid;gap:8px;justify-items:center}.drop.on{border-color:var(--flow)}
+#lines{display:grid;gap:6px}#lines input{padding-block:7px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:14px;margin:0;font:14px/1.5 ui-monospace,Menlo,monospace;max-height:320px;overflow:auto}
+summary{cursor:pointer;font-weight:600;padding-block:10px}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:480px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;font-weight:600;z-index:9}
+@media(max-width:1000px){#main{grid-template-columns:minmax(0,1fr)}#log{border:0;border-top:1px solid var(--line);height:250px;order:3}#cards{grid-template-columns:minmax(0,1fr);max-width:400px;margin:auto;gap:38px}#world{width:max(100%,calc(760px*var(--zoom,1)))}}
+@media(max-width:600px){.gen{grid-template-columns:minmax(0,1fr)}#p-film .gen>:last-child{order:-1}.gen canvas{max-width:230px;margin:auto}.tag span{max-width:140px}}
+</style></head><body>
+<div class="wrap">
+<header><h1>Aming Alagad</h1><p id="next">Tap a bot to open its panel</p>
+<div class="seg" role="group" aria-label="View"><button data-view="office" aria-pressed="true">Office</button><button data-view="flow" aria-pressed="false">Workflow</button></div>
+<button class="b go" data-open="generate">New video</button><button class="b" data-open="post">Hand to Claude</button></header>
+<div id="main">
+ <div id="stage"><div id="v-office"><div id="scroll"><div id="world"><canvas id="office" role="img" aria-label="Pixel-art office with seven robots at work"></canvas><div id="tags"></div></div></div><div id="zoom"><button class="b" id="zout" aria-label="Zoom out">&minus;</button><button class="b" id="zin" aria-label="Zoom in">+</button></div></div>
+ <div id="flow" hidden><svg id="wires" aria-hidden="true"></svg><div id="cards"></div></div></div>
+ <aside id="log"><h2>Bot log</h2><div id="loglist" aria-live="polite"></div></aside>
+ <div id="status"><img id="mface" alt=""><p id="mgr"><b>Bot Manager</b> <span id="mtext"></span></p>
+  <div id="prog" hidden><div><p id="ptext"></p><div class="bar"><i id="pbar" style="width:0"></i></div></div><button class="b" id="stop">Stop</button></div><p id="gerr" class="err" role="alert" hidden></p></div>
+</div>
+<section id="vids"><h2>Videos</h2><p id="dbmsg" class="s" style="padding-block:10px">Loading your videos</p><div id="list"></div></section>
+</div>
+<dialog id="dlg" aria-labelledby="dname"><div id="dh"><img id="dface" alt=""><div><h2 id="dname"></h2><p class="s" id="djob"></p><p id="dstat"></p></div><button class="b" id="dx">Close</button></div>
+<section id="p-generate">
+ <label for="topic">Story topic, or your own script<textarea id="topic" rows="3" placeholder="Halimbawa: ang tindera na laging sobra ang sukli"></textarea></label>
+ <div class="row"><label for="mood">Mood<select id="mood"><option value="">Fit the topic</option><option>Funny</option><option>Touching</option><option>Scary</option><option>Inspiring</option></select></label>
+ <label for="secs">Length<select id="secs"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="90">90 seconds</option></select></label></div>
+ <label class="tick"><input type="checkbox" id="withvoice" checked>Record an ElevenLabs voice (about 14 credits a second)</label>
+ <div class="row"><button class="b go" id="gen">Generate video</button></div><p class="s">The bots write it with your pinoy story skill, film it, caption it and pick a time.</p>
+ <details><summary>Make it in a Claude chat instead</summary><div class="col"><p class="s">In a chat, Claude runs your full pinoy story skill and checks a picture of every line before filming. It is slower, but better for an important video. You can then give the MP4 to the Loader Bot.</p><div class="row"><button class="b" id="copyskill">Copy prompt for Claude</button></div></div></details>
+</section>
+<section id="p-film"><div class="gen"><div class="col"><h3 id="pinfo"></h3>
+ <div id="edit" class="col"><div class="row"><button class="b" id="film">Film again</button><button class="b" id="dl">Download MP4</button><button class="b" id="undo" hidden>Undo change</button></div>
+  <div class="col" id="snd"><h3>Voice</h3><p class="s" id="vcost"></p><div class="row"><label for="voice">ElevenLabs voice<select id="voice"><option value="nGQEJmfdSCp6IdIOsyhO">Paolo, friendly</option><option value="dnAENevCsYcH48CLVbqv">Trisha, storyteller</option></select></label></div>
+   <div class="row"><button class="b" id="mkvoice">Make voice</button><a class="b" id="vlink" target="_blank" rel="noopener" hidden>Download voice MP3</a><button class="b" id="addvoice">Add a voice file</button><input type="file" id="vfile" accept="audio/*,.mp3,.m4a,.wav" hidden></div></div>
+  <label for="change">Ask for a change<input id="change" placeholder="Gawing mas nakakatawa ang ending"></label><div class="row"><button class="b" id="rewrite">Change the story</button></div>
+  <details><summary>Edit the lines</summary><div id="lines"></div></details></div>
+ <p class="s" id="noedit">This is the example from your skill. Your own story will show here.</p></div>
+ <div class="col"><canvas id="cv" width="720" height="1280" role="img" aria-label="Story preview"></canvas><div class="row" style="flex-wrap:nowrap"><button class="b" id="play">Play</button><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the video"></div></div></div></section>
+<section id="p-load"><label for="about">What are these about? (optional)<input id="about" placeholder="Helps the caption, since the bots cannot hear the sound"></label>
+ <div class="drop" id="drop"><h3>Drop videos here</h3><p class="s">MP4 or WebM up to 32 MB is kept in the app. Bigger files and MOV get a caption and a time, but you keep the file yourself.</p><button class="b go" id="pick">Choose videos</button><input type="file" id="files" accept="video/*" multiple hidden></div><p id="lmsg" class="s" aria-live="polite"></p></section>
+<section id="p-caption"><label for="rules">Caption rules, separated by commas<textarea id="rules" rows="2" placeholder="kwentong pinoy, magtanong sa dulo, walang English"></textarea></label><div id="caps"></div></section>
+<section id="p-schedule"><div id="slots"></div><div id="sched"></div></section>
+<section id="p-post"><p>This app cannot post by itself. The Posting Bot writes the instructions, you paste them into Claude in Chrome on a computer, and Claude fills in each upload page where you are signed in. You choose the file and confirm the post.</p><div id="post"></div></section>
+<section id="p-check"><div id="check"></div></section>
+</dialog><div id="toast" role="status" hidden></div>
+<script src="standalone.js"></script><script src="engine.js"></script><script src="muxer.js"></script><script src="office.js"></script><script src="app.js"></script>
+</body></html>

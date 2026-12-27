@@ -1,0 +1,250 @@
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fileURL=window.fileURL||(id=>'/_blob/'+id),wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* ---------- the bots ---------- */
+const BOTS={generate:['Story Bot','Writes the story','#f0654a'],film:['Film Bot','Films and edits it','#f2a03d'],load:['Loader Bot','Takes in your videos','#3fb8b0'],caption:['Caption Bot','Captions and hashtags','#5a8cf0'],schedule:['Scheduler Bot','Picks the times','#a06bea'],check:['Bot Manager','Checks everyone','#45c486'],post:['Posting Bot','Hands the job to Claude','#ef5f96']};
+const IDS=Object.keys(BOTS),FACE=Object.fromEntries(IDS.map(k=>[k,botFace(BOTS[k][2])]));$('mface').src=FACE.check;
+$('tags').innerHTML=IDS.map(k=>`<button class="tag" data-open="${k}" aria-label="${BOTS[k][0]}"><span hidden></span><i></i><b>${BOTS[k][0].replace(' Bot','').replace('Bot ','')}</b></button>`).join('');
+const TAG=Object.fromEntries([...$('tags').children].map(e=>[e.dataset.open,e]));
+
+/* ---------- state ---------- */
+const V=new Map(),pending=new Map();let S={slots:['12:00','18:00','20:00'],rules:'',days:[0,1,2,3,4,5,6],platforms:['TikTok','Facebook','Instagram','YouTube']};
+let db=null,assets=null,downloads=null,sample=null,mcp=null,ready=false,sReady=false,tab=null,view='office',cur=null,job=null,asking=null;const talk={},skip=new Set();
+const toast=t=>{($('dlg').open?$('dlg'):document.body).append($('toast'));$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,4500)};
+const queue={};function write(path,data){ // one write at a time for each document
+ if(!db)return Promise.resolve();const copy=data&&JSON.parse(JSON.stringify(data));pending.set(path,(pending.get(path)||0)+1);
+ return queue[path]=(queue[path]||Promise.resolve()).then(()=>copy?db.doc(path).set(copy):db.doc(path).delete()).catch(()=>toast('That change could not be saved. Check your connection.')).then(()=>{pending.set(path,pending.get(path)-1)})}
+const save=v=>{V.set(v.id,v);render();return write('videos/'+v.id,v)};
+const saveS=()=>{render();if(sReady)write('settings/main',S)};
+const vids=()=>[...V.values()].sort((a,b)=>b.created-a.created),open=()=>vids().filter(v=>!v.posted);
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let LOG=[];try{LOG=JSON.parse(localStorage.getItem('alagad-log'))||[]}catch{}
+function log(k,t){LOG=[{k,t,at:Date.now()},...LOG].slice(0,60);try{localStorage.setItem('alagad-log',JSON.stringify(LOG))}catch{}drawLog()}
+function drawLog(){$('loglist').innerHTML=LOG.filter(e=>BOTS[e.k]).map(e=>`<div class="ev"><img alt="" src="${FACE[e.k]}"><div><b>${BOTS[e.k][0]}</b> <small>${new Date(e.at).toLocaleString('en-PH',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small><br>${esc(e.t)}</div></div>`).join('')||'<p class="s">Nothing yet. The bots write here as they work.</p>'}
+const slug=v=>((v.title||'video').normalize('NFD').replace(/[^\w ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase().slice(0,50)||'video')+(v.ext||'.mp4');
+const full=v=>[v.caption,v.tags].filter(Boolean).join('\n\n');
+
+/* ---------- times, in the viewer's own time zone ---------- */
+const when=t=>new Date(t).toLocaleString('en-PH',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const clock=s=>new Date('2000-01-01T'+s).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'});
+const p2=n=>String(n).padStart(2,'0'),local=t=>{if(!t)return'';const d=new Date(t);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`};
+function slotsFrom(days){const o=[],n=new Date();for(let i=0;i<days;i++)for(const s of [...S.slots].sort()){const[h,m]=s.split(':').map(Number),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,h,m).getTime();if(S.days.includes(new Date(t).getDay())&&t>Date.now()+20*6e4)o.push(t)}return o}
+function nextSlot(){const used=new Set(vids().map(v=>v.slot));return slotsFrom(120).find(t=>!used.has(t))||null}
+
+/* ---------- drawing a story ---------- */
+const XS=new XMLSerializer(),DP=new DOMParser();
+async function picture(eng,t){ // markup goes through an inert parser, then into an image, so nothing in a story can run
+ const doc=DP.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280">${eng.frame(t)}</svg>`,'text/html');
+ const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(XS.serializeToString(doc.querySelector('svg')));await im.decode();return im}
+const cx=$('cv').getContext('2d');let eng=null,pos=0,playing=false,drawing=false,want=false;
+async function draw(){if(!eng)return;if(drawing){want=true;return}drawing=true;try{const im=await picture(eng,pos);cx.drawImage(im,0,0,720,1280)}catch{}drawing=false;$('seek').value=pos/eng.duration*1000;if(want){want=false;draw()}}
+function loop(l){if(!playing)return;const n=performance.now();if(!drawing){pos=src?src.from+(ac.currentTime-src.at):pos+Math.min(.25,(n-l)/1000);l=n;if(pos>=eng.duration){pos=0;setPlay(false)}draw()}requestAnimationFrame(()=>loop(l))}
+let ac=null,src=null;
+function hush(){if(src){try{src.stop()}catch{}src=null}}
+function setPlay(p,buf){hush();playing=p&&!!eng;if(playing&&buf){ac??=new AudioContext();ac.resume();src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.from=pos;src.at=ac.currentTime;src.start(0,Math.min(pos,buf.duration))}$('play').textContent=playing?'Pause':'Play';if(playing)loop(performance.now())}
+function show(story){const e=storyEngine(story);if(e.errors.length)return e.errors;eng=e;pos=Math.min(1,e.duration/2);setPlay(false);draw();return null}
+function openVideo(id){cur=id;const v=V.get(id);if(v?.story&&!show(JSON.parse(v.story)))$('pinfo').textContent=`${v.title}, ${Math.round(eng.duration)} seconds, ${v.sound?'with voice':'no voice yet'}`;else{cur=null;show(EXAMPLE_STORY);$('pinfo').textContent='Example: Ang Baon ni Tatay, from your pinoy story skill'}drawLines();render()}
+
+/* ---------- filming to MP4 ---------- */
+async function codec(bitrate){const base={width:720,height:1280,bitrate,framerate:24};
+ if(!('VideoEncoder'in self))return null;
+ for(const[c,m]of[['avc1.640028','avc'],['avc1.4d0028','avc'],['avc1.42e028','avc'],['vp09.00.31.08','vp9']]){const conf={...base,codec:c,...(m=='avc'?{avc:{format:'avc'}}:{})};try{if((await VideoEncoder.isConfigSupported(conf)).supported)return{conf,m}}catch{}}return null}
+const RATE=48000,decode=async blob=>new OfflineAudioContext(1,1,RATE).decodeAudioData(await blob.arrayBuffer());
+async function audioCodec(){if(!('AudioEncoder'in self))return null;for(const[codec,m]of[['mp4a.40.2','aac'],['opus','opus']]){const conf={codec,sampleRate:RATE,numberOfChannels:1,bitrate:128000};try{if((await AudioEncoder.isConfigSupported(conf)).supported)return{conf,m}}catch{}}return null}
+async function addSound(mux,buf,pick,secs){let bad=null;const enc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:x=>bad=x});enc.configure(pick.conf);
+ const n=Math.round(secs*RATE),mix=new Float32Array(n);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<Math.min(n,d.length);i++)mix[i]+=d[i]/buf.numberOfChannels}
+ for(let i=0;i<n;i+=RATE/10){const d=mix.slice(i,i+RATE/10),a=new AudioData({format:'f32-planar',sampleRate:RATE,numberOfFrames:d.length,numberOfChannels:1,timestamp:Math.round(i*1e6/RATE),data:d});enc.encode(a);a.close()}
+ await enc.flush();enc.close();if(bad)throw bad}
+async function filmStory(e,signal,tick,voice){
+ const pick=await codec(Math.round(Math.min(3e6,27e6*8/e.duration)));if(!pick)throw{say:'This browser cannot make videos. Open the app in Chrome on a computer.'};
+ const snd=voice&&await audioCodec();if(voice&&!snd)throw{say:'This browser cannot add sound to a video. Open the app in Chrome on a computer.'};
+ const target=new Mp4Muxer.ArrayBufferTarget(),mux=new Mp4Muxer.Muxer({target,video:{codec:pick.m,width:720,height:1280,frameRate:24},...(voice?{audio:{codec:snd.m,numberOfChannels:1,sampleRate:RATE}}:{}),fastStart:'in-memory'});
+ let bad=null;const enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:x=>bad=x});enc.configure(pick.conf);
+ const c=document.createElement('canvas');c.width=720;c.height=1280;const g=c.getContext('2d'),n=Math.ceil(e.duration*24);let thumb=null;const ti=Math.floor(Math.min(1.2,e.duration/2)*24);
+ try{for(let i=0;i<n;i+=6){ // decode a few frames side by side
+   if(signal.aborted)throw{code:'cancelled'};if(bad)throw bad;
+   const ims=await Promise.all(Array.from({length:Math.min(6,n-i)},(_,k)=>picture(e,(i+k)/24)));
+   for(let k=0;k<ims.length;k++){g.drawImage(ims[k],0,0,720,1280);const f=new VideoFrame(c,{timestamp:Math.round((i+k)*1e6/24),duration:Math.round(1e6/24)});enc.encode(f,{keyFrame:(i+k)%48==0});f.close();if(i+k==ti)thumb=await small(c)}
+   cx.drawImage(c,0,0);tick((i+ims.length)/n);while(enc.encodeQueueSize>12&&!bad)await wait(4)}
+  await enc.flush();if(bad)throw bad;if(voice)await addSound(mux,voice,snd,e.duration);mux.finalize()}finally{if(enc.state!='closed')enc.close()}
+ return{blob:new Blob([target.buffer],{type:'video/mp4'}),thumb,h264:pick.m=='avc'}}
+function small(src,w=180,h=320){const c=document.createElement('canvas');c.width=w;c.height=h;const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height,k=Math.max(w/sw,h/sh);c.getContext('2d').drawImage(src,(w-sw*k)/2,(h-sh*k)/2,sw*k,sh*k);return new Promise(r=>c.toBlob(r,'image/jpeg',.8))}
+
+/* ---------- asking Claude ---------- */
+const COPY={not_granted:'You need to allow this app to use Claude first. Reload the page and press Allow.',sampling_disabled:'Claude is not available for this account.',rate_limited:'Claude is at its usage limit for now. Try again later.',session_expired:'Sign in to Claude again, then retry.',refused:'Claude would not write that one. Try a different topic.',upstream_error:'The connection to Claude dropped. Try again.'};
+const why=e=>e?.say||COPY[e?.code]||'Something went wrong. Try again.';
+const need=()=>{if(!sample)throw{say:'The bots can write only when the app is open inside Claude.'}};
+const parse=t=>JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+const POST=()=>`"post": {"caption": "one or two short Taglish sentences that hook the viewer and invite a comment, no hashtags in it", "tags": "5 to 8 hashtags separated by spaces"}${S.rules?'\nThe owner\'s caption rules: '+S.rules:''}`;
+async function writeStory(ask,signal){need();
+ const turns=[{role:'user',content:`You write short 2D story cartoons for TikTok, Reels and Shorts. Follow these rules.\n\n${SKILL_RULES}\n\nThe page can only read plain data, so reply with only the story.json object, on as few lines as you can, and nothing else. Leave out fields that keep their default. Add one more top-level field:\n${POST()}\n\nIf the topic is factual, use only facts you are sure of. You cannot look anything up.\nHere is a short example of the shape, much shorter than what you should write:\n${JSON.stringify(EXAMPLE_STORY)}\n\n${ask}`}];
+ for(let go=0;;go++){
+  const r=await sample(turns,{signal,cache:false,onText:({text})=>{const n=(text.match(/"say"/g)||[]).length;stage('write',go?'Fixing the scenes':n?`Writing the story, line ${n}`:'Thinking of a story',Math.min(.95,n/28))}});
+  let story,errs;try{story=parse(r.text);if(!story.cast||!story.scenes?.length)throw 0;errs=storyEngine(story).errors}catch{errs=['The reply was not one complete JSON object. Send the whole story again, shorter if needed.']}
+  if(!errs.length){const post=story.post||{};delete story.post;return{story,post}}
+  if(go==2)throw{say:'The story came back with scenes that do not work. Press Generate to try again.'};
+  turns.push({role:'assistant',content:r.text},{role:'user',content:'The checker found these mistakes. Fix them and send the whole corrected JSON only:\n- '+errs.slice(0,40).join('\n- ')})}}
+
+/* ---------- the run: write, film, keep, caption, schedule ---------- */
+const NAMES={write:'generate',voice:'film',film:'film',keep:'load',caption:'caption'};
+function stage(s,text,k){for(const b in talk)delete talk[b];talk[NAMES[s]]=text;$('ptext').textContent=text+(s=='film'?'. Keep this page open.':'');$('pbar').style.width=(k*100).toFixed(1)+'%';bubbles()}
+async function run(fn){if(job)return;const ctl=job=new AbortController();$('gerr').hidden=true;$('prog').hidden=false;setPlay(false);$('stop').disabled=false;render();
+ try{await fn(ctl.signal)}catch(e){if(e?.code!='cancelled'){$('gerr').textContent=why(e);log('check',why(e));$('gerr').hidden=false;if(!e?.say&&!e?.code)console.error(e)}}
+ job=null;for(const b in talk)delete talk[b];$('prog').hidden=true;render();draw()}
+async function keep(blob,name){if(!assets)return null;try{return(await assets.upload(blob)).id}catch(e){if(e?.code=='store_unavailable'){await wait(1500);return(await assets.upload(blob)).id}throw{say:e?.code=='quota_or_state'?'The app is out of storage. Delete old videos, then press Film again.':e?.code=='too_large'?'That video is over 32 MB, so the app cannot keep it.':'The video could not be saved. Press Film again.'}}}
+const local_files=new Map();
+async function filmInto(id,signal){const v=V.get(id),e=storyEngine(JSON.parse(v.story)),from=v.story;stage('film','Filming',0);
+ const voice=v.sound?await getVoice(v).catch(()=>null):null;if(v.sound&&!voice)throw{say:'The voice file is missing. Add it again in the Film Bot panel.'};
+ const f=await filmStory(e,signal,k=>stage('film',`Filming${voice?' with voice':''}, ${Math.round(k*100)}%`,k),voice);local_files.set(id,f.blob);
+ stage('keep','Putting the video away',1);const old=[v.file,v.thumb],file=await keep(f.blob),thumb=await keep(f.thumb);const n=V.get(id);if(!n)return;
+ await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from,vp9:!f.h264,slot:n.slot||nextSlot()});
+ log('film',`Filmed "${n.title}", ${Math.round(e.duration)} seconds.`);if(!n.slot&&V.get(id).slot)log('schedule',`"${n.title}" goes out ${when(V.get(id).slot)}.`);
+ if(assets)old.filter(Boolean).forEach(o=>assets.delete(o).catch(()=>{}));if(!f.h264)toast('Made with VP9. TikTok may refuse it, so use Chrome on a computer.')}
+$('gen').onclick=()=>{const topic=$('topic').value.trim();if(!topic){toast('Type a story topic first.');$('topic').focus();return}
+ $('dlg').close();
+ run(async sig=>{stage('write','Thinking of a story',0);const secs=+$('secs').value;
+  const{story,post}=await writeStory(`Write a new story of about ${secs} seconds, ${Math.round(secs*.42)} to ${Math.round(secs*.5)} lines.${$('mood').value?' Mood: '+$('mood').value.toLowerCase()+'.':''}\nTopic, or the person's own script (then keep their words):\n${topic}`,sig);
+  const id=nid();await save({id,created:Date.now(),source:'story',topic,title:String(story.title||topic).slice(0,90),story:JSON.stringify(story),caption:String(post.caption||''),tags:String(post.tags||''),slot:null,posted:false,file:null,thumb:null,stale:true});
+  log('generate',`Finished the story "${V.get(id).title}", ${story.scenes.length} scenes.`);log('caption',`Caption ready for "${V.get(id).title}".`);openVideo(id);$('topic').value='';keepDraft();let vbad=null;if($('withvoice').checked&&mcp)try{await makeVoice(id,sig)}catch(e){if(e?.code=='cancelled')throw e;vbad=why(e);log('film',vbad)}await filmInto(id,sig);openVideo(id);toast(vbad||(V.get(id)?.vlink?'Filmed. Now add the voice file to give it sound.':'Your video is filmed, captioned and scheduled.'));if(!$('dlg').open)go('film')})};
+$('stop').onclick=()=>{job?.abort();$('stop').disabled=true};
+$('film').onclick=()=>run(async sig=>{const id=cur;await filmInto(id,sig);openVideo(id)});
+/* voice: ElevenLabs reads the story and returns word times; the page cannot fetch the MP3 itself, so the person adds it */
+const EL='Elevenlabs MCP',voices=new Map(),say=st=>st.scenes.flatMap(s=>s.lines),words=t=>t.trim().split(/\s+/).length;
+async function getVoice(v){if(!voices.has(v.id))voices.set(v.id,await decode(await getFile(v)));return voices.get(v.id)}
+const noVoice=st=>{say(st).forEach(l=>delete l.d);return{story:JSON.stringify(st),sound:false,timed:0,vlink:null}};
+function fit(st,secs){say(st).forEach(l=>delete l.d);const e=storyEngine(st),k=secs/(e.duration-.6);say(st).forEach((l,i)=>l.d=+((e.lines[i][1]-e.lines[i][0])*k).toFixed(3));return st}
+function align(st,ws,secs){const L=say(st);if(!ws?.length||L.reduce((n,l)=>n+words(l.say),0)!=ws.length)return fit(st,secs);let i=0;const at=L.map(l=>{const t=ws[i].start;i+=words(l.say);return t});at[0]=0;L.forEach((l,j)=>l.d=+Math.max(.3,(at[j+1]??secs)-at[j]).toFixed(3));return st}
+const reply=r=>{const p=r.payload;if(p&&typeof p=='object'&&(p.session_ids||p.media))return p;for(const c of r.content||[])if(c.type=='text')try{const j=JSON.parse(c.text);if(j.session_ids||j.media)return j}catch{}throw{say:'ElevenLabs sent an answer the app could not read. Check your ElevenLabs history before trying again.'}};
+const elWhy=e=>e?.say||e?.code=='cancelled'?e:{say:{server_not_connected:'ElevenLabs is not connected to this page. Connect it in Claude under Settings, Connectors.',needs_reauth:'Sign in to ElevenLabs again in Claude under Settings, Connectors.',approval_required:'ElevenLabs was not allowed, so there is no voice.',not_granted:'ElevenLabs was not allowed, so there is no voice.',not_in_manifest:'ElevenLabs was not allowed, so there is no voice.'}[e?.code]||'ElevenLabs could not make the voice'+(e?.code=='tool_error'&&e.message?': '+cut(String(e.message),160):'. Check your credits, then try again.')};
+async function makeVoice(id,signal){if(!mcp)throw{say:'ElevenLabs works only when the app is open inside Claude.'};
+ const v=V.get(id),st=JSON.parse(v.story),who=$('voice').value;stage('voice','Recording the voice',.2);
+ try{let r=reply(await mcp.callTool(EL,'creative_generate_speech',{prompt:say(st).map(l=>l.say).join(' '),model_id:'eleven_v4',voice_id:who,generations_count:1},{signal})),got=null;
+  for(let i=0;i<30&&!got;i++){await wait(Math.max(3,r.poll_after_seconds||3)*1000);if(signal.aborted)throw{code:'cancelled'};stage('voice','Recording the voice',Math.min(.9,.3+i*.06));const s=reply(await mcp.callTool(EL,'creative_get_flow_run_status',{flow_id:r.flow_id,session_ids:r.session_ids},{signal,cache:false}));if(s.has_failures)throw{say:'ElevenLabs could not record this story. Try the other voice.'};if(s.all_completed)got=s.media?.find(m=>m.kind=='audio')||{}}
+  const link=got?.master_url||got?.url;if(!/^https:\/\//.test(link||''))throw{say:'The voice is taking long. Look for it in your ElevenLabs history, then add the MP3 here.'};
+  voices.delete(id);const now=V.get(id);await save({...now,story:JSON.stringify(align(JSON.parse(now.story),got.words,got.duration_secs)),timed:got.duration_secs,vlink:link,sound:false,stale:true});log('film',`Voice recorded for "${v.title}", ${Math.round(got.duration_secs)} seconds. Add the MP3 to put it in.`)}catch(e){throw elWhy(e)}}
+$('mkvoice').onclick=()=>{const id=cur;run(async sig=>{await makeVoice(id,sig);openVideo(id);toast('Voice ready. Download it, then add it here.')}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)})};
+$('addvoice').onclick=()=>$('vfile').click();
+$('vfile').onchange=async e=>{const f=e.target.files[0],id=cur;e.target.value='';if(!f||!V.get(id))return;let b;try{b=await decode(f)}catch{return toast('That file is not a sound file the app can read.')}
+ run(async sig=>{const v=V.get(id);voices.set(id,b);let st=JSON.parse(v.story);if(!v.timed||Math.abs(v.timed-b.duration)>1)st=fit(st,b.duration);await save({...v,story:JSON.stringify(st),timed:b.duration,sound:true,stale:true});openVideo(id);await filmInto(id,sig);openVideo(id);log('film',`"${v.title}" now has a voice.`);toast('Done. Your video has sound.')}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)})};
+let before=null;
+$('rewrite').onclick=()=>{const c=$('change').value.trim(),v=V.get(cur);if(!c||!v)return;run(async sig=>{stage('write','Changing the story',0);
+ const{story}=await writeStory(`Here is a story you wrote:\n${v.story}\n\nChange only what this asks, keep the rest and the same cast, and send the whole story again:\n${c}`,sig);
+ before={id:v.id,story:v.story,title:v.title};voices.delete(v.id);await save({...V.get(v.id),...noVoice(story),title:String(story.title||v.title).slice(0,90),stale:true});$('change').value='';log('generate',`Changed "${V.get(v.id).title}". It needs filming again.`);openVideo(v.id);toast('Story changed. Watch it, then press Film again.')})};
+$('undo').onclick=()=>{const v=V.get(before?.id);if(v){voices.delete(v.id);save({...v,...noVoice(JSON.parse(before.story)),title:before.title,stale:true});before=null;openVideo(v.id)}};
+function drawLines(){const v=V.get(cur);$('lines').innerHTML=v?.story?JSON.parse(v.story).scenes.map((s,i)=>s.lines.map((l,j)=>`<input data-l="${i}.${j}" aria-label="Scene ${i+1}, line ${j+1}" value="${esc(l.say)}">`).join('')).join(''):''}
+$('lines').onchange=e=>{const[i,j]=e.target.dataset.l.split('.'),v=V.get(cur),s=JSON.parse(v.story),t=e.target.value.trim();if(!t){e.target.value=s.scenes[i].lines[j].say;return}s.scenes[i].lines[j].say=t;if(v.sound||v.vlink)toast('The words changed, so make the voice again.');voices.delete(v.id);save({...v,...noVoice(s),stale:true});show(s)};
+$('play').onclick=async()=>{if(job)return;if(playing)return setPlay(false);const v=V.get(cur);let b=null;if(v?.sound)try{b=await getVoice(v)}catch{}setPlay(true,b)};$('seek').oninput=()=>{if(job||!eng)return;setPlay(false);pos=$('seek').value/1000*eng.duration;draw()};
+const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch{toast('Copying was blocked. Select the text and copy it.')}};
+$('copyskill').onclick=()=>copy(`Use my pinoy-story-animation skill to make a ${$('secs').value} second story video${$('mood').value?', '+$('mood').value.toLowerCase():''}.\nTopic: ${$('topic').value.trim()||V.get(cur)?.topic||'[your topic]'}\nAdd a Tagalog voice from my ElevenLabs connector and match the lines to it.\nThen write a Taglish caption and hashtags for it.${S.rules?'\nCaption rules: '+S.rules:''}`,'Copied. Paste it into a Claude chat.');
+async function getFile(v){if(local_files.has(v.id))return local_files.get(v.id);const r=await fetch(fileURL(v.file));if(!r.ok)throw 0;return r.blob()}
+async function download(v){if(!downloads)return toast('Downloads do not work in this view. Open the app in a browser.');try{await downloads.save({filename:slug(v),data:await getFile(v)})}catch(e){if(e?.code!='declined')toast('The download did not start. Try again.')}}
+$('dl').onclick=()=>download(V.get(cur));
+
+/* ---------- loading and captions ---------- */
+async function stills(file){const el=document.createElement('video');el.muted=true;el.playsInline=true;el.preload='auto';const url=URL.createObjectURL(file);
+ const ev=(n,ms=8000)=>new Promise((r,j)=>{const t=setTimeout(()=>j(0),ms);el.addEventListener(n,()=>{clearTimeout(t);r()},{once:true});el.addEventListener('error',()=>{clearTimeout(t);j(0)},{once:true})});
+ try{const m=ev('loadeddata');el.src=url;await m;const out=[];let thumb;for(const k of[.08,.35,.62,.9]){const s=ev('seeked');el.currentTime=el.duration*k;await s;const w=Math.min(540,el.videoWidth);out.push(await small(el,w,Math.round(w*el.videoHeight/el.videoWidth)));thumb??=await small(el)}return{out,thumb,secs:Math.round(el.duration)}}catch{return{out:[]}}finally{URL.revokeObjectURL(url)}}
+async function caption(v,ims,signal){need();const lim=await sample.limits().catch(()=>null),img=lim?.images&&ims?.length;
+ const lines=v.story?JSON.parse(v.story).scenes.flatMap(s=>s.lines.map(l=>l.say)).join('\n'):'';
+ const r=await sample.json(`Write a social media post for a short vertical video.${img?' The images are stills from it, in order.':''}\nTitle or file name: ${v.title}\n${v.topic?'About: '+v.topic+'\n':''}${lines?'Narration:\n'+lines+'\n':''}Describe only what is given or shown. ${!img&&!lines&&!v.topic?'You know only the file name, so keep the caption general. ':''}\nReply with only one JSON object: {"title": "a short title", ${POST()}}`,{signal,cache:false,...(img?{images:ims.slice(0,lim.images.maxCount)}:{})});
+ const p=r.post||r;return{title:String(r.title||v.title).slice(0,90),caption:String(p.caption||''),tags:String(p.tags||'')}}
+async function load(files){files=[...files].filter(f=>f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(f.name));if(!files.length)return;if(job)return toast('The bots are busy. Try again when they finish.');
+ const about=$('about').value.trim();let kept=0,noCap=null;await run(async sig=>{for(const[i,f]of files.entries()){if(sig.aborted)return;const n=files.length>1?` ${i+1} of ${files.length}`:'';
+  stage('keep','Loading video'+n,i/files.length);$('lmsg').textContent='Loading '+f.name;const st=await stills(f),id=nid(),ext=(f.name.match(/\.\w+$/)||['.mp4'])[0].toLowerCase();let file=null,thumb=null,note='';
+  if(['video/mp4','video/webm'].includes(f.type)&&f.size<=32*1048576){try{file=await keep(f)}catch(e){note=why(e)}}else note=f.size>32*1048576?'Over 32 MB':'MOV or another format';
+  if(st.thumb)try{thumb=await keep(st.thumb)}catch{}
+  local_files.set(id,f);let v={id,created:Date.now(),source:'upload',title:f.name.replace(/\.\w+$/,''),name:f.name,topic:about,caption:'',tags:'',slot:nextSlot(),posted:false,file,thumb,ext,secs:st.secs||null,note};await save(v);kept++;log('load',`${f.name} added.`+(note?' '+note+', so keep the file yourself.':''));if(v.slot)log('schedule',`"${v.title}" goes out ${when(v.slot)}.`);
+  stage('caption','Writing the caption'+n,(i+.6)/files.length);if(!noCap)try{const c=await caption(v,st.out,sig);await save({...V.get(id),...c});log('caption',`Caption ready for "${c.title}".`)}catch(e){if(e?.code=='cancelled')throw e;noCap=e}}});
+ $('lmsg').textContent=`${kept} ${kept==1?'video':'videos'} loaded and scheduled.`+(noCap?' No caption: '+why(noCap):'')}
+$('pick').onclick=()=>$('files').click();$('files').onchange=e=>{load(e.target.files);e.target.value=''};
+for(const n of['dragover','dragleave','drop'])addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('on',n=='dragover');if(n=='drop'&&e.dataTransfer?.files.length){go('load');load(e.dataTransfer.files)}});
+
+/* ---------- panels ---------- */
+function morph(a,b){ // patch in place, so a field being typed in is never rebuilt
+ const A=[...a.childNodes],B=[...b.childNodes];B.forEach((n,i)=>{const o=A[i];if(!o)return a.append(n);
+  if(o.nodeType!=n.nodeType||o.nodeName!=n.nodeName||o.dataset?.k!=n.dataset?.k){o.replaceWith(n);return}
+  if(o.nodeType==3){if(o.data!=n.data)o.data=n.data;return}
+  const was=o.getAttribute('data-v'),now=n.getAttribute('data-v');for(const t of[...o.attributes])if(!n.hasAttribute(t.name)&&!(o.nodeName=='DETAILS'&&t.name=='open'))o.removeAttribute(t.name);for(const t of n.attributes)if(o.getAttribute(t.name)!=t.value)o.setAttribute(t.name,t.value);
+  if(now!=null){if(was!=now&&document.activeElement!=o)o.type=='checkbox'?o.checked=now=='1':o.value=now;return}morph(o,n)});A.slice(B.length).forEach(n=>n.remove())}
+function put(id,html){const t=document.createElement('template');t.innerHTML=html;t.content.querySelectorAll('[data-v]').forEach(e=>e.type=='checkbox'?e.checked=e.dataset.v=='1':e.value=e.dataset.v);morph($(id),t.content)}
+const thumb=v=>v.thumb?`<img class="th" alt="" src="${esc(fileURL(v.thumb))}">`:'<span class="th"></span>';
+const hasFile=v=>!!v.file;
+function issues(){const o=[],now=Date.now();for(const v of open()){if(v.source=='story'&&!v.file)o.push([v,'is not filmed yet','story','Open']);else if(v.stale)o.push([v,'was changed after filming','story','Open']);if(v.vlink&&!v.sound)o.push([v,'has a voice waiting to be added','story','Add it']);if(!v.caption)o.push([v,'has no caption','caption','Write it']);if(!v.slot)o.push([v,'has no posting time','schedule','Set a time']);else if(v.slot<now)o.push([v,`was due ${when(v.slot)}`,'post','Hand off'])}
+ const used=new Set(open().map(v=>v.slot)),gap=slotsFrom(3).filter(t=>!used.has(t));return{o,gap}}
+const pl=(n,w)=>`${n} ${w}${n==1?'':'s'}`,cut=(t,n=60)=>t.length>n?t.slice(0,n-1)+'…':t;
+function lines(){const a=open(),st=a.filter(v=>v.source=='story'),up=a.filter(v=>v.source=='upload'),q=issues(),cap=a.filter(v=>v.caption),rd=a.filter(v=>v.caption&&v.slot),n=a.filter(v=>v.slot>Date.now()).sort((x,y)=>x.slot-y.slot)[0];
+ return{next:n,rd,q,st,up,cap,a,t:{generate:st[0]?`Last story: ${cut(st[0].title)}`:'Give me a topic.',film:st[0]?st[0].file&&!st[0].stale?`${cut(st[0].title)} is filmed.`:`${cut(st[0].title)} needs filming.`:'Waiting for a story.',load:up[0]?`${cut(up[0].name||up[0].title,34)} added`:'Drop your own videos here.',caption:cap[0]?`Caption ready for ${cut(cap[0].title,40)}: ${cut(cap[0].caption,70)}`:'Nothing to write yet.',schedule:n?`${pl(a.filter(v=>v.slot).length,'video')} scheduled. Next: ${when(n.slot)}`:'No videos to schedule yet.',check:q.o.length?`${pl(q.o.length,'thing')} to fix. ${cut(q.o[0][0].title,30)} ${q.o[0][1]}.`:a.length?'All in order.':'All quiet. Start with a new video.',post:rd.length?`${rd.length} ready to post. Open me.`:'Nothing to hand off yet.'}}}
+function bubbles(){const L=lines(),chip=(x,c='')=>`<span class="${c}">${esc(x)}</span>`,busy=Object.keys(talk);
+ const today=S.slots.map(s=>{const[h,m]=s.split(':').map(Number),v=L.a.filter(v=>{const d=new Date(v.slot||0);return v.slot>Date.now()&&d.getHours()==h&&d.getMinutes()==m}).sort((x,y)=>x.slot-y.slot)[0];return chip(clock(s)+(v?' '+cut(v.title,12):''),v?'full':'')}).join('');
+ const body={generate:chip('Pinoy story skill'),film:chip(L.st.length?pl(L.st.filter(v=>v.file&&!v.stale).length,'video')+' filmed':'MP4, 9:16'),load:L.up.slice(0,2).map(v=>chip(v.name||v.title)).join('')||chip('No files yet'),caption:S.rules.split(/[,\n]+/).filter(x=>x.trim()).slice(0,4).map(x=>chip(x.trim())).join('')||chip('No custom rules'),schedule:today||chip('No daily times'),check:chip('Captions',L.a.length&&!L.a.some(v=>!v.caption)?'full':'')+chip('Times',L.a.length&&!L.a.some(v=>!v.slot||v.slot<Date.now())?'full':'')+chip('Files',L.a.length&&!L.q.o.some(o=>o[2]=='story')?'full':''),post:S.platforms.map(x=>chip(x)).join('')};
+ put('cards',IDS.map(k=>`<div class="node n-${k}${talk[k]?' busy':''}" data-n="${k}" data-k="${k}" style="${PLACE[k]}"><div class="bubble">${esc(talk[k]||L.t[k])}</div><button class="card" data-open="${k}"><span class="who"><span><b>${BOTS[k][0]}</b><small>${BOTS[k][1]}</small></span><img class="face" alt="" src="${FACE[k]}"></span><span class="chips">${body[k]}</span></button></div>`).join(''));
+ for(const k of IDS)TAG[k].classList.toggle('busy',!!talk[k]);off.work(busy);$('mtext').textContent=L.t.check;$('next').textContent=L.next?`Next post: ${L.next.title}, ${when(L.next.slot)}`:'Tap a bot to open its panel';if(tab)$('dstat').textContent=talk[tab]||L.t[tab];wires()}
+/* workflow cards and the lines between them */
+const PLACE={generate:'--c:1;--r:1',film:'--c:2;--r:1',load:'--c:1;--r:2',caption:'--c:2;--r:2',schedule:'--c:3;--r:1',check:'--c:4;--r:1',post:'--c:3;--r:2'};
+const LINKS=[['generate','film'],['film','caption'],['load','caption'],['caption','schedule'],['schedule','check'],['check','post',1]];
+function wires(){if(view!='flow')return;const o=$('flow').getBoundingClientRect(),R=k=>{const n=$('cards').querySelector(`[data-n=${k}]`),a=n.getBoundingClientRect(),c=n.querySelector('.card').getBoundingClientRect();return{l:c.left-o.left,r:c.right-o.left,m:(c.top+c.bottom)/2-o.top,b:c.bottom-o.top,t:a.top-o.top,x:(c.left+c.right)/2-o.left}};
+ const one=innerWidth<=1000;$('wires').innerHTML=LINKS.map(([a,b,soft])=>{const p=R(a),q=R(b);let d;
+  if(one){const far=a=='generate'?0:Math.abs(IDS.indexOf(a)-IDS.indexOf(b))>1;d=far?`M${p.r} ${p.m}C${p.r+26} ${p.m} ${q.r+26} ${q.m} ${q.r+5} ${q.m}`:`M${p.x} ${p.b}L${q.x} ${q.t-5}`}
+  else if(q.l>p.r)d=`M${p.r} ${p.m}C${p.r+30} ${p.m} ${q.l-32} ${q.m} ${q.l-6} ${q.m}`;
+  else if(q.r<p.l+5)d=`M${p.x} ${p.b}C${p.x} ${p.b+80} ${q.r+60} ${q.m} ${q.r+6} ${q.m}`;
+  else d=`M${p.x} ${p.b}L${q.x} ${q.t-6}`;
+  return`<path class="${soft?'soft':''}${talk[a]||talk[b]?' on':''}" d="${d}"/>`}).join('')}
+new ResizeObserver(wires).observe($('flow'));
+/* office */
+const off=Office({canvas:$('office'),colors:Object.fromEntries(IDS.map(k=>[k,BOTS[k][2]])),still:matchMedia('(prefers-reduced-motion:reduce)').matches,onmove:l=>{const w=$('world').clientWidth,h=w*OH/OW;for(const b of l){const e=TAG[b.id],s=e.firstChild,t=talk[b.id]||b.say||'';e.style.transform=`translate(${(b.x*w).toFixed(1)}px,${(b.y*h+14).toFixed(1)}px) translateY(-100%)`;e.querySelector('i').style.height=(30*w/OW+4).toFixed(0)+'px';if(s.textContent!=t)s.textContent=t;s.hidden=!t}}});
+function setView(v){view=v;$('v-office').hidden=v!='office';$('flow').hidden=v!='flow';document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view==v));v=='office'?off.start():off.stop();bubbles();try{localStorage.setItem('alagad-view',v)}catch{}}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+let zoom=1;const setZoom=z=>{const s=$('scroll'),c=(s.scrollLeft+s.clientWidth/2)/s.scrollWidth;zoom=Math.max(1,Math.min(2.5,z));$('world').style.setProperty('--zoom',zoom);s.style.maxHeight=zoom>1?s.clientHeight+'px':'';s.scrollLeft=c*s.scrollWidth-s.clientWidth/2};$('zin').onclick=()=>setZoom(zoom+.5);$('zout').onclick=()=>setZoom(zoom-.5);
+function handText(){const pick=open().filter(v=>v.caption&&v.slot&&!skip.has(v.id)).sort((a,b)=>a.slot-b.slot);if(!pick.length)return'';
+ return`Help me schedule ${pick.length==1?'this video':'these '+pick.length+' videos'} on ${S.platforms.join(', ')||'my accounts'}. I am signed in to them in this Chrome.\n\nFor each video and each platform:\n1. Open that platform's upload page.\n2. Ask me to choose the file named below, and wait until I say it is uploaded.\n3. Fill in the caption exactly as written.\n4. Set the date and time with the platform's own scheduler. If it has none, tell me.\n5. Stop before the final Schedule or Post button, show me what you filled in, and wait for my yes.\nAt the end, list what was scheduled and what was not.\n\nTimes are in ${Intl.DateTimeFormat().resolvedOptions().timeZone}.\n\n`+pick.map((v,i)=>`Video ${i+1}\nFile: ${v.file?slug(v):v.name||slug(v)}\nTitle: ${v.title}\nTime: ${when(v.slot)}, ${new Date(v.slot).getFullYear()}\nCaption:\n${full(v)}`).join('\n\n')}
+function render(){for(const k of IDS)$('p-'+k).hidden=k!=tab;bubbles();const all=vids(),a=open(),v=V.get(cur),busy=job?' disabled':'';
+ $('gen').disabled=!!job||!ready;$('pick').disabled=!!job||!ready;$('edit').hidden=!v?.story;$('noedit').hidden=!!v?.story;$('film').disabled=$('rewrite').disabled=!!job;$('film').textContent=v?.file?'Film again':'Film it';$('film').classList.toggle('go',!!v?.stale);$('dl').hidden=!v?.file;$('undo').hidden=!before||before.id!=cur;$('mkvoice').disabled=$('addvoice').disabled=!!job;if(v?.story){const n=say(JSON.parse(v.story)).map(l=>l.say).join(' ').length;$('mkvoice').textContent=v.sound||v.vlink?'Make the voice again':'Make voice';$('vcost').textContent=v.sound?'This video has a voice.':v.vlink?'Voice is ready. Download the MP3, then add it here. The link works for one day.':`Uses about ${n} ElevenLabs credits.`;$('vlink').hidden=!v.vlink||v.sound;if(v.vlink?.startsWith('https://'))$('vlink').href=v.vlink;$('addvoice').textContent=v.vlink&&!v.sound?'Add the MP3':'Add a voice file';$('addvoice').classList.toggle('go',!!v.vlink&&!v.sound)}
+ if(document.activeElement!=$('rules'))$('rules').value=S.rules;
+ put('list',all.map(v=>`<div class="item" data-k="${v.id}"><div class="vid">${thumb(v)}<div><button class="t" data-a="open" data-id="${v.id}">${esc(v.title)}</button><div class="steps"><span class="${v.source=='story'?v.file&&!v.stale?'y':'':'y'}">${v.source=='story'?v.file?v.stale?'Changed':'Filmed':'Not filmed':'Loaded'}</span><span class="${v.caption?'y':''}">${v.caption?'Captioned':'No caption'}</span><span class="${v.posted||v.slot?'y':''}">${v.posted?'Posted':v.slot?esc(when(v.slot)):'No time'}</span></div>${asking==v.id?`<div class="row"><span>Delete for good?</span><button class="b" data-a="del" data-id="${v.id}">Delete</button><button class="b" data-a="nodel">Keep</button></div>`:`<button class="lnk" data-a="ask" data-id="${v.id}"${busy}>Delete</button>`}</div></div></div>`).join(''));
+ const none='<p>No videos yet. Ask the Story Bot for one, or give yours to the Loader Bot.</p>';
+ put('caps',a.map(v=>`<div class="item" data-k="${v.id}"><div class="vid">${thumb(v)}<div class="col"><h3>${esc(v.title)}</h3><label>Caption<textarea rows="3" data-f="caption" data-id="${v.id}" data-v="${esc(v.caption)}"></textarea></label><label>Hashtags<input data-f="tags" data-id="${v.id}" data-v="${esc(v.tags)}"></label><div class="row"><button class="b" data-a="recap" data-id="${v.id}"${busy}>${v.caption?'Write again':'Write caption'}</button><button class="b" data-a="copycap" data-id="${v.id}">Copy</button></div></div></div></div>`).join('')||none);
+ put('slots',`<div class="col"><p class="s">New videos take the next free time. Times are in your own time zone.</p><div class="row">${S.slots.map((s,i)=>`<span class="row" style="gap:4px"><input type="time" aria-label="Daily time ${i+1}" data-slot="${i}" data-v="${esc(s)}"><button class="lnk" data-a="rmslot" data-i="${i}">Remove</button></span>`).join('')}<button class="b" data-a="addslot">Add a time</button></div><h3>Post on these days</h3><div class="row">${[1,2,3,4,5,6,0].map(d=>`<button class="b day" data-a="day" data-d="${d}" aria-pressed="${S.days.includes(d)}">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]}</button>`).join('')}</div></div>`);
+ put('sched',(a.length?`<div class="row" style="padding-bottom:14px"><button class="b" data-a="arrange">Rearrange all, oldest first</button></div>`:'')+([...a].sort((x,y)=>(x.slot||9e15)-(y.slot||9e15)).map(v=>`<div class="item" data-k="${v.id}"><div class="vid">${thumb(v)}<div class="col"><h3>${esc(v.title)}</h3><label>Post on<input type="datetime-local" data-f="slot" data-id="${v.id}" data-v="${local(v.slot)}"></label></div></div></div>`).join('')||none));
+ const rd=a.filter(v=>v.caption&&v.slot).sort((x,y)=>x.slot-y.slot),txt=handText();
+ put('post',`<div class="col"><div class="row">${['TikTok','Facebook','Instagram','YouTube'].map(p=>`<label class="tick"><input type="checkbox" data-p="${p}" data-v="${S.platforms.includes(p)?1:0}">${p}</label>`).join('')}</div>${rd.length?`<div>${rd.map(v=>`<div class="item" data-k="${v.id}"><label class="tick"><input type="checkbox" data-pick="${v.id}" data-v="${skip.has(v.id)?0:1}"><span>${esc(v.title)}, ${esc(when(v.slot))}</span></label><div class="row">${hasFile(v)?`<button class="b" data-a="dl" data-id="${v.id}">Download</button>`:`<span class="s">${v.source=='story'?'Not filmed yet':'Use your own file: '+esc(v.name)}</span>`}<button class="b" data-a="posted" data-id="${v.id}">Mark as posted</button></div></div>`).join('')}</div>`:'<p>Videos appear here once they have a caption and a time.</p>'}${txt?`<div class="row"><button class="b go" data-a="hand">Copy instructions for Claude</button></div><pre>${esc(txt)}</pre>`:''}</div>`);
+ const q=issues();put('check',(q.o.length?`<div class="row" style="padding-bottom:14px"><button class="b go" data-a="runall"${busy}>Run all (Manager takes over)</button></div>`:'')+(q.o.length?q.o.map(([v,m,t,b])=>`<div class="item"><p><b>${esc(v.title)}</b> ${esc(m)}.</p><div class="row"><button class="b" data-a="fix" data-t="${t}" data-id="${v.id}">${b}</button></div></div>`).join(''):`<p>${a.length?'Every video has a caption and a time.':'No videos yet, so nothing to check.'}</p>`)+(q.gap.length?`<div class="item"><p><b>${q.gap.length} open ${q.gap.length==1?'time':'times'}</b> in the next 3 days. The first is ${esc(when(q.gap[0]))}.</p><div class="row"><button class="b go" data-a="fix" data-t="generate">Generate a video</button></div></div>`:''))}
+function go(t){tab=t;if(t=='film'&&!cur){const v=vids().find(v=>v.story);if(v)openVideo(v.id)}$('dface').src=FACE[t];$('dname').textContent=BOTS[t][0];$('djob').textContent=BOTS[t][1];render();if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
+$('dlg').addEventListener('close',()=>{tab=null;setPlay(false);document.body.append($('toast'));render()});$('dx').onclick=()=>$('dlg').close();$('dlg').addEventListener('mousedown',e=>{if(e.target==$('dlg'))$('dlg').close()});
+/* the manager does everything that is still open */
+function runAll(){$('dlg').close();run(async sig=>{log('check','I am taking over. Doing everything that is open.');let n=0;
+ for(const{id}of open()){let v=V.get(id);if(v.source=='story'&&(!v.file||v.stale)){await filmInto(id,sig);n++}v=V.get(id);if(!v)continue;
+  if(!v.caption){stage('caption','Writing a caption',.5);let ims=[];if(v.source=='upload')try{ims=(await stills(await getFile(v))).out}catch{}const c=await caption(v,ims,sig);await save({...V.get(id),caption:c.caption,tags:c.tags});log('caption',`Caption ready for "${v.title}".`);n++}
+  if(!v.slot||v.slot<Date.now()){const t=nextSlot();if(t){await save({...V.get(id),slot:t});log('schedule',`"${v.title}" goes out ${when(t)}.`);n++}}}
+ log('check',n?`Done. ${pl(n,'job')} finished.`:'Nothing was open.');toast(n?'Everything open is done.':'Nothing was open.')})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)go(b.dataset.open)});
+const ACT={open:v=>{if(v.story){openVideo(v.id);go('generate')}else go('caption')},ask:v=>{asking=v.id;render()},nodel:()=>{asking=null;render()},
+ del:v=>{asking=null;V.delete(v.id);if(cur==v.id)openVideo(null);render();write('videos/'+v.id,null);if(assets)[v.file,v.thumb].filter(Boolean).forEach(i=>assets.delete(i).catch(()=>{}))},
+ recap:v=>run(async sig=>{stage('caption','Writing the caption',.4);let ims=[];if(v.source=='upload')try{ims=(await stills(await getFile(v))).out}catch{}const c=await caption(v,ims,sig);await save({...V.get(v.id),caption:c.caption,tags:c.tags});log('caption',`New caption for "${v.title}".`)}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)}),
+ copycap:v=>copy(full(v),'Caption copied.'),dl:v=>download(v),posted:v=>{save({...v,posted:true});log('post',`"${v.title}" is posted.`);toast('Marked as posted.')},hand:()=>{copy(handText(),'Copied. Paste it into Claude in Chrome.');log('post','Instructions copied for Claude.')},
+ addslot:()=>{S={...S,slots:[...S.slots,'09:00']};saveS()},rmslot:(v,d)=>{S={...S,slots:S.slots.filter((_,i)=>i!=d.i)};saveS()},
+ day:(v,d)=>{const n=+d.d;S={...S,days:S.days.includes(n)?S.days.filter(x=>x!=n):[...S.days,n]};saveS()},runall:()=>runAll(),
+ arrange:()=>{log('schedule','Rearranged every posting time.');const l=open().sort((x,y)=>x.created-y.created),t=slotsFrom(120);l.forEach((v,i)=>save({...v,slot:t[i]||null}))},fix:(v,d)=>d.t=='story'?ACT.open(v):go(d.t)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)ACT[b.dataset.a](V.get(b.dataset.id),b.dataset)});
+document.addEventListener('change',e=>{const d=e.target.dataset,v=V.get(d.id);
+ if(d.f&&v)save({...v,[d.f]:d.f=='slot'?(e.target.value?new Date(e.target.value).getTime():null):e.target.value});
+ else if(d.slot!=null&&e.target.value){S={...S,slots:S.slots.map((s,i)=>i==d.slot?e.target.value:s)};saveS()}
+ else if(d.p){S={...S,platforms:['TikTok','Facebook','Instagram','YouTube'].filter(p=>p==d.p?e.target.checked:S.platforms.includes(p))};saveS()}
+ else if(d.pick){e.target.checked?skip.delete(d.pick):skip.add(d.pick);render()}
+ else if(e.target.id=='rules'){S={...S,rules:e.target.value.trim()};saveS()}});
+const F=['topic','mood','secs','change','about'];function keepDraft(){try{localStorage.setItem('alagad-topic',$('topic').value)}catch{}}$('topic').oninput=keepDraft;
+
+/* ---------- start ---------- */
+async function start(d){try{$('topic').value=localStorage.getItem('alagad-topic')||''}catch{}
+ for(const f of F)if(d?.[f])$(f).value=d[f];openVideo(null);drawLog();let vw='office';try{vw=localStorage.getItem('alagad-view')||vw}catch{}setView(vw=='flow'?'flow':'office');$('scroll').scrollLeft=($('scroll').scrollWidth-$('scroll').clientWidth)/2;
+ const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+ use('sample').then(s=>sample=s);use('downloads').then(s=>downloads=s);use('mcp').then(s=>mcp=s);const as=use('assets').then(s=>assets=s);
+ const offline=m=>{$('dbmsg').textContent=m;$('dbmsg').hidden=false;ready=true;render()};
+ db=await use('db');await as;if(!db)return offline('Saving is not available in this view. Videos you make here are lost when you close the page.');
+ const slow=setTimeout(()=>{$('dbmsg').textContent='Still loading your videos. Check your connection.'},10000);
+ db.doc('settings/main').onSnapshot(s=>{if(s.exists||!s.metadata?.fromCache)sReady=true;if(s.exists&&!pending.get('settings/main')){S={...S,...s.data()};render()}},()=>{});
+ db.collection('videos').onSnapshot(s=>{clearTimeout(slow);const seen=new Set();s.docs.forEach(x=>{seen.add(x.id);if(!pending.get('videos/'+x.id))V.set(x.id,{...x.data(),id:x.id})});for(const k of[...V.keys()])if(!seen.has(k)&&!pending.get('videos/'+k))V.delete(k);ready=true;$('dbmsg').textContent=V.size?'':'Nothing here yet. Press New video to start.';$('dbmsg').hidden=!!V.size;render()},()=>{clearTimeout(slow);offline('Your saved videos could not be loaded. Reload the page.')});
+}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>Object.fromEntries(F.map(f=>[f,$(f).value])));
+hot?.ready?hot.ready(start):start(hot?.data);
+setInterval(bubbles,60000);
+}
