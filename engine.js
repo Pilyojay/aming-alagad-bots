@@ -625,12 +625,13 @@ function sleeveOf(g,B,Sh,El,Hd,k){const u=g.up,f=g.full,over=g.over,col=f&&u!='b
 /* ---------- the whole person ---------- */
 const zzz=(x,y,t)=>rep(3,i=>{const q=(t*.4+i/3)%1;return `<text x="${(x+q*46).toFixed(1)}" y="${(y-q*120).toFixed(1)}" font-family="Arial,sans-serif" font-weight="700" font-size="${(26+q*30).toFixed(1)}" fill="#fff" stroke="${INK}" stroke-width="7" paint-order="stroke" opacity="${Math.min(1,4*(1-q),6*q).toFixed(2)}">Z</text>`});
 function handAt(c,r,k){const n=k<0?'a':'b',B=bodyOf(c),a=r.lean*Math.PI/180,x=r['h'+n+'x'],y=r['h'+n+'y']-B.hip;return[r.hx+x*Math.cos(a)-y*Math.sin(a),r.hip+x*Math.sin(a)+y*Math.cos(a)]}
+const emptyChair=()=>thin(R(-80,-306,160,30,'#a7774a',8)+R(-74,-262,148,24,'#a7774a',8)+R(-78,-292,14,180,'#8a5a34')+R(64,-292,14,180,'#8a5a34')+R(-76,-106,14,106,'#7a5233')+R(62,-106,14,106,'#7a5233')+R(-88,SEAT+2,176,20,'#8a5a34',6));
 function person(c,s,r,g,t,m){
  const B=bodyOf(c),d=facing(s),D=d||1,back=s.face=='back',skin=SKIN[c.skin]||c.skin||SKIN.tan,old=ageOf(c)=='elder',hc=c.hairColor||(old?'#b9b6b2':'#241813');
  const q=s.pose||'stand',drop=r.hip-B.hip,lie=q=='lie',desk=r.desk>.5,nap=q=='desk_sleep'||q=='slump',mood=nap?'sleepy':s.mood||'neutral',asleep=q=='desk_sleep'||(lie&&mood=='sleepy');
  let o=lie?'':E(0,3,(q=='kneel'?92:78),12,'#000','opacity=".2"');
  if(r.wheel>.5)o+=thin(R(-100,-352,200,352,'#7f2436',30)+R(-52,-400,104,66,'#7f2436',18));
- else if(r.seat>.5&&s.seat!==false)o+=thin(R(-80,-306,160,30,'#a7774a',8)+R(-74,-262,148,24,'#a7774a',8)+R(-78,-292,14,180,'#8a5a34')+R(64,-292,14,180,'#8a5a34')+R(-76,-106,14,106,'#7a5233')+R(62,-106,14,106,'#7a5233')+R(-88,SEAT+2,176,20,'#8a5a34',6));
+ else if(r.seat>.5&&s.seat!==false)o+=emptyChair();
  const legs=legsOf(B,r,g,d,skin),low=r.seat>.5;
  // upper body, in its own space: it sinks with the hips and leans from them
  const arms=[-1,1].map(k=>{const n=k<0?'a':'b',Sh=[k*(B.sw-14),B.sh+19],[El,Hd]=elbow(Sh,[r['h'+n+'x'],r['h'+n+'y']],B.ua,B.fa,k);
@@ -813,6 +814,9 @@ function build(){let t=0,lastCam='';MODERN=STORY.autocam??Object.values(STORY.ca
    TL.push({s,si,li,left:Object.keys(cups).filter(id=>cups[id]&&!st[id].hold).map(id=>({id,cup:cups[id]})),t0:t,t1:t+d,l,caps,prev,st:copy(st),cam,pass});t+=d});
   s._end=copy(st);s._cups=cups;s._table=tableAt(s,seats);
   TL.filter(x=>x.si==si).forEach(x=>{x.s0=t0;x.s1=t;if(s._table)for(const q of[x.st,x.prev])for(const id in q)q[id].attable=q[id].seated=='chair'&&Math.abs(q[id].x-s._table.x)<230})});
+ let left=[];STORY.scenes.forEach((s,si)=>{const L=TL.filter(k=>k.si==si),o=STORY.scenes[si-1],all=o&&o.place==s.place&&!s.fade&&!s.trans&&!s.bgSvg&&(o.time||'day')==(s.time||'day')?left:[];
+  L.forEach(k=>{for(const id in k.st){const p=k.st[id];if(p.seated=='chair'&&p.seat!==false&&seen(p)&&!all.some(c=>Math.abs(c.x-p.x)<90&&Math.abs(c.y-(p.y||0))<60))all.push({x:p.x,y:p.y||0,sz:szOf(id,p)})}});
+  left=all.slice();L.forEach(k=>k.chairs=left)});
  TL.forEach((k,i)=>k.next=TL[i+1]);DUR=t+(STORY.tail??.6)}
 
 /* ---------- camera ---------- wide, medium:id, close:id, two:a,b, item:type */
@@ -843,7 +847,7 @@ function actor(k,id,i,f){const c=STORY.cast[id],a=k.prev[id]||k.st[id],b={...k.s
  const talk=k.l.who==id&&f<(k.l.spoken?k.t0+k.l.spoken:k.t1-.15),m={seed:i*1.7+1,talk,walk:0,v:V,s:a.pose!=b.pose&&k.li>0||k.li==0?f-k.t0-md:9},P0=k.pass;let passing=false;
  if(P0&&(P0.from==id||P0.to==id)){if(f>=P0.ta&&f<P0.tb)passing=true;if(f>=P0.tb)b.hold=P0.to==id?P0.item:null;else if(P0.to==id)b.hold=null}
  let s=b,r;
- if(mv){const dir=Math.sign(b.x-a.x),v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,seated:false,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
+ if(mv){const near=Math.abs(b.x-a.x)<110&&(k.l.set?.[id]||{}).face,dir=near||Math.sign(b.x-a.x),v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,seated:false,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
  else{r=rig(c,b,f,m);const same=a.pose==b.pose&&a.mood==b.mood&&a.face==b.face&&JSON.stringify(a.hold)==JSON.stringify(b.hold),t0=k.t0+md,w=(f-t0)/.34;
   if(!same&&w<1&&k.li+md>0){const from=rig(c,md?{...b,seated:false,pose:'stand',mood:b.mood}:a,f,{...m,talk:false}),e=ez(w);r=mixRig(from,r,e+Math.sin(e*Math.PI)*.06)}
   if(a.mood!=b.mood&&k.li>0)m.u=f-k.t0}
@@ -864,7 +868,7 @@ let VIEW=null,SIGN='',THINK='',PAS=null;function frame(f){SIGN=THINK='';PAS=null
   return`<g transform="translate(${p.x} ${n1((p.y||GY+20)+dy)}) scale(${sc.toFixed(3)})">${prop(p)}</g>`};
  const cast=Object.keys(k.st).map((id,i)=>actor(k,id,i,f)).filter(a=>a.x>-420&&a.x<1140&&!a.s.hidden);
  // a door: the way out behind everyone, its leaf in front of whoever stands in it. "open" is the line on which it opens, or true
- const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=doors.map(leaf);if(s._table){const q=s._table;D.push({depth:18,back:'',svg:()=>G(`translate(${n1(q.x)} ${GY+24})`,diningTable(q.round))+k.left.map(c=>{const p=k.st[c.id];return G(`translate(${n1(p.x+(Math.sign(q.x-p.x)||1)*62)} ${GY-196}) scale(.9)`,prop(hold0({hold:c.cup})))}).join('')})}
+ const spare=(k.chairs||[]).filter(c=>!cast.some(a=>a.r.seat>.5&&Math.abs(a.x-c.x)<90&&Math.abs(a.depth-c.y)<60)).map(c=>({depth:c.y-1,back:'',svg:()=>G(`translate(${n1(c.x)} ${n1(GY+c.y)}) scale(${c.sz})`,emptyChair())}));const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=[...doors.map(leaf),...spare];if(s._table){const q=s._table;D.push({depth:18,back:'',svg:()=>G(`translate(${n1(q.x)} ${GY+24})`,diningTable(q.round))+k.left.map(c=>{const p=k.st[c.id];return G(`translate(${n1(p.x+(Math.sign(q.x-p.x)||1)*62)} ${GY-196}) scale(.9)`,prop(hold0({hold:c.cup})))}).join('')})}
  let fg=D.map(d=>d.back).join('')+live.filter(p=>p.behind&&p.type!='door').map(draw).join('')+[...cast,...D].sort((a,b)=>a.depth-b.depth).map(a=>a.svg()).join('')+live.filter(p=>!p.behind&&p.type!='door').map(draw).join('');
  if(k.pass&&f>=k.pass.ta&&f<k.pass.tb){const w=a=>{const h=handAt(a.c,a.r,facing(a.s)||1);return[a.x+h[0]*a.sz,a.y+h[1]*a.sz]},A=cast.find(a=>a.id==k.pass.from),Z=cast.find(a=>a.id==k.pass.to),h=hold0({hold:k.pass.item});
   if(A&&Z){const u=ez((f-k.pass.ta)/(k.pass.tb-k.pass.ta)),p=along(w(A),w(Z),u);PAS={x:p[0],y:p[1]+6-14*Math.sin(u*Math.PI),k:(h.scale||.9)*(A.s.scale||1),svg:prop(h)};fg+=G(`translate(${n1(p[0])} ${n1(PAS.y)}) scale(${PAS.k})`,PAS.svg)}}
