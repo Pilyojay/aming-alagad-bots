@@ -109,6 +109,7 @@ const WEAR={
  office_f:{is:'office clothes',up:'blouse',low:'skirt',over:'suit',feet:'heels',upC:'#fbfaf5',lowC:'#2b3040',overC:'@top',add:['idlace']},
  agent:{is:'call centre clothes and headset',up:'polo',low:'pants',feet:'sneaker',upC:'@top',lowC:'#3f5679',add:['headset','idlace']},
  cook:{is:'cook\'s whites and hat',up:'button',low:'pants',over:'apron',feet:'sneaker',hat:'chef',upC:'#fbfaf5',lowC:'#3b3f4c',overC:'#fdfdfb'},
+ barista:{is:'barista\'s polo and apron',up:'polo',low:'pants',over:'apron',feet:'sneaker',upC:'#2f2a2a',lowC:'#3f4a5c',overC:'#6b4a35'},
  waiter:{is:'waiter\'s uniform',up:'button',low:'pants',over:'apron',feet:'leather',upC:'#fbfaf5',lowC:'#22242c',overC:'#22242c',add:['bow']},
  maid:{is:'kasambahay uniform',full:'dress',over:'apron',feet:'tsinelas',fullC:'#7fa8c9',overC:'#fdfdfb'},
  mechanic:{is:'mechanic\'s coveralls',up:'button',low:'pants',feet:'boots',upC:'#3f5f86',lowC:'#3f5f86',add:['patch','towel'],short:1},
@@ -130,7 +131,7 @@ const JOB={
  police:['police','police',['*']],guard:['guard','guard',['*']],soldier:['soldier','soldier',['*']],tanod:['tanod','tanod',['street','store','court','house','kubo']],firefighter:['firefighter','firefighter',['*']],
  construction:['construction','construction',['*']],engineer:['engineer','engineer',['*']],driver:['driver','driver',['jeepney','jeep_in','jeep_drive','jeep_road','terminal','street','city','port']],rider:['rider','rider',['*']],
  office:['office_m','office_f',['office','city']],agent:['agent','agent',['office','city']],lawyer:['suit','office_f',['office','city','stage']],boss:['suit','office_f',['*']],
- cook:['cook','cook',['restaurant','kitchen']],waiter:['waiter','waiter',['restaurant','cafe']],maid:['maid','maid',HOME],mechanic:['mechanic','mechanic',['street','terminal','plain']],
+ cook:['cook','cook',['restaurant','kitchen']],waiter:['waiter','waiter',['restaurant','cafe']],barista:['barista','barista',['cafe']],maid:['maid','maid',HOME],mechanic:['mechanic','mechanic',['street','terminal','plain']],
  seaman:['seaman','seaman',['port']],kapitan:['kapitan','office_f',['*']],judge:['judge','judge',['office','stage']],athlete:['athlete','athlete',['court']]
 };
 // what the occasion asks of everyone who has no special part in it: [man, woman]
@@ -290,6 +291,8 @@ const SIZE={sack:2.1,box:1.35,bag:1.2,table:1.5,chair:1.35};
 const HANG={bag:138,umbrella_closed:158,backpack:150,basket:175,lantern:60,bottle:60,medicine:40,fish:50,balloons:0,mic:20},GRIP={phone:46,cane:206,broom:210,guitar:120,sign:120,candle:40,balloons:6},TALL={sack:104,basket:52,box:14,guitar:60,backpack:40,trophy:24,letter_open:34,photo:62};
 const TOPS={shoebox:74,box:88,table:128,sack:104,gift:88};   // where "on" puts a second object
 const prop=p=>`<g data-p="${esc(p.type||'svg')}" transform="scale(${p.svg?1:SIZE[p.type]||1})"><g ${SK}>${p.svg||PROP[p.type](p.color,p)}</g>${p.on?G(`translate(0 ${-(TOPS[p.type]||80)})`,prop(typeof p.on=='string'?{type:p.on}:p.on)):''}${p.label?T(0,p.type=='sack'?-42:-35,p.label.length>6?18:25,p.label,p.ink||INK):''}</g>`;
+// a table that people sit behind, its top 220 above the floor: round in a cafe, long at home or in an eatery
+const diningTable=round=>round?thin(E(0,0,70,13,'#3b2a20')+R(-9,-210,18,206,'#3b2a20')+R(-122,-222,244,20,'#7b4b2a',10)+E(0,-222,122,17,'#a86f42'))+G('translate(0 -218)',thin(R(-15,-40,30,40,'#f4ead6',3)+R(-10,-52,20,14,'#fff',2))):thin(R(-116,-206,15,206,'#7a5233')+R(101,-206,15,206,'#7a5233')+P('M-128 -232H128L142 -212H-142z','#e8b04a')+R(-142,-214,284,22,'#d3863a',3)+R(-9,-262,18,40,'#5c2a1a',4)+R(14,-254,17,32,'#f4ead6',4));
 /* a door in a wall, 290 x 640. The way out is drawn behind people and the leaf in front, so someone can stand there as it opens */
 const doorway=p=>`<g ${SK}>${R(-158,-656,316,656,'#7a5233',4)}${R(-140,-640,280,640,p&&p.time=='night'?'#1d2856':'#bfe3ef')}</g>`+(p&&p.time=='night'?C(70,-540,20,'#fdf3cf'):P('M-138 -130Q-40 -190 138 -140V-2H-138z','#8fbf86'));
 const doorLeaf=(p,u)=>`<g transform="translate(-140 0) scale(${n1((1-.86*u)*100)/100} 1)" ${SK}>${R(0,-640,280,640,(p&&p.color)||'#9a653c',3)}${R(34,-600,212,240,shade((p&&p.color)||'#9a653c',.14),4)}${R(34,-320,212,280,shade((p&&p.color)||'#9a653c',.14),4)}${C(252,-330,11,'#f2c94c')}</g>`;
@@ -297,9 +300,15 @@ const doorLeaf=(p,u)=>`<g transform="translate(-140 0) scale(${n1((1-.86*u)*100)
 /* figure.js: draws one person. A pose is turned into a "rig" (plain numbers), rigs are blended so people move
    from one pose to the next, and the clothes from wardrobe.js are drawn over the rig. Feet are at 0,0; up is minus. */
 const POSES=['stand','wave','point','give','hold','cheer','hips','think','cover','phone','pray','sit','desk','desk_sleep','lie',
- 'kneel','mano','hug','crossed','facepalm','clap','salute','read','eat','carry','reach','bow','sweep','write','drive','drive_hurt','slump','chest','knock','open','pat'];
-const GESTURE=['wave','point','give','hold','cheer','hips','think','cover','phone','pray','crossed','facepalm','clap','salute','read','eat','chest','open','pat','reach'],STANDS=/\b(tumayo|tumindig|tatayo|napatayo|nakatayo|patayo|bumangon)\b/i,atTable=p=>p.pose=='eat'||p.sit===true;
+ 'kneel','mano','hug','crossed','facepalm','clap','salute','read','eat','drink','carry','reach','bow','sweep','write','drive','drive_hurt','slump','chest','knock','open','pat'];
 const SEATED=['sit','desk','desk_sleep','drive','drive_hurt','slump'],WHEEL=-206,SEAT=-114;
+/* Sitting is a state, not only a pose: whoever sits keeps sitting while they wave, point, drink or talk, until the story
+   gives them a pose from STANDS or has them walk. "seated" is chair, desk, wheel or false. */
+const STANDS=['stand','kneel','mano','bow','hug','lie','sweep','carry','knock','hips','salute'],SEATKIND=q=>/^(desk|desk_sleep|write)$/.test(q)?'desk':/^(drive|drive_hurt|slump)$/.test(q)?'wheel':q=='sit'?'chair':'',RESTING={chair:'sit',desk:'desk',wheel:'drive'};
+function takeSeat(p,was,moved,asked){const k=SEATKIND(p.pose);
+ if(asked===false){p.seated=false;if(k)p.pose='stand'}
+ else if(asked){p.seated=k||(typeof asked=='string'?asked:was||'chair');if(STANDS.includes(p.pose))p.pose=RESTING[p.seated]}
+ else p.seated=k||(moved||STANDS.includes(p.pose)?false:was||false)}
 /* hip and shoulder height, head scale and height, half widths of shoulder waist hip, arm and leg thickness, arm bones */
 const BODY={
  toddler:{hip:-112,sh:-290,hs:1.12,hy:-408,sw:58,ww:58,hw:56,aw:24,lw:27,ua:56,fa:54},
@@ -322,8 +331,11 @@ function rig(c,s,t,m){
  const rest=k=>hand(k,k*(B.sw+10),B.sh+16+A*.985+br);
  for(const k of[-1,1]){leg(k,k*B.hw*.5,B.hip/2,k*B.hw*.54,0);rest(k)}
  const ear=102*B.hs,chin=B.hy+100*B.hs,both=(x,y)=>[-1,1].forEach(k=>hand(k,k*x,y));
- if(SEATED.includes(q)||s._sit){r.hip=SEAT-6;r.seat=1;for(const k of[-1,1])leg(k,k*B.hw*.66+d*34,SEAT+4,k*B.hw*.66+d*38,0)}
- const drop=r.hip-B.hip;   // hands are given inside the upper body, which moves down by this much
+ if(SEATED.includes(q)||s.seated&&q!='write'){r.hip=SEAT-6;r.seat=1;for(const k of[-1,1])leg(k,k*B.hw*.66+d*34,SEAT+4,k*B.hw*.66+d*38,0)}
+ if(s.seated=='desk')r.desk=1;if(s.seated=='wheel')r.wheel=1;
+ const drop=r.hip-B.hip;
+ // the hand a seated gesture does not use rests on the lap, the desk or the wheel
+ if(s.seated&&!SEATED.includes(q))for(const k of[-1,1])s.seated=='desk'?hand(k,k*38,-210-drop):s.seated=='wheel'?hand(k,k*84,WHEEL-drop):hand(k,k*B.hw*.62+d*26,SEAT-drop-10);   // hands are given inside the upper body, which moves down by this much
  ({
   wave(){hand(D,D*(ear+34+12*Math.sin(t*10)),B.sh-A*.36)},
   point(){hand(D,D*(B.sw+A-24),B.sh+8+br)},
@@ -335,7 +347,7 @@ function rig(c,s,t,m){
   cover(){both(38,B.hy+58*B.hs)},
   phone(){hand(D,D*(ear+2),B.hy+46*B.hs);r.tilt=D*5},
   pray(){both(8,B.sh+62);r.tilt=D*5},
-  sit(){both(B.hw*.66,0);hand(-1,-B.hw*.62+d*26,SEAT-drop-10);hand(1,B.hw*.62+d*26,SEAT-drop-10)},
+  sit(){both(B.hw*.66,0);hand(-1,-B.hw*.62+d*26,SEAT-drop-10);hand(1,B.hw*.62+d*26,SEAT-drop-10);if(s.attable)for(const k of[-1,1])hand(k,D*62+k*22,-206-drop)},
   desk(){r.desk=1;both(38,-210-drop)},
   write(){},
   desk_sleep(){r.desk=1;r.hip+=26;const y=-210-r.hip+B.hip;hand(-1,34,y);hand(1,-34,y);r.headx=D*16;r.heady=-206-97*B.hs-(r.hip-B.hip)+1.5*Math.sin(t*1.6);r.tilt=D*66;r.piv=1},
@@ -357,6 +369,7 @@ function rig(c,s,t,m){
   salute(){hand(D,D*(ear-2),B.hy+2)},
   read(){both(40,B.sh+84+br);r.tilt=D*4},
   eat(){const u=.5+.5*Math.sin(t*4);hand(-D,-D*30,B.sh+104);hand(D,D*L(44,22,u),L(B.sh+100,B.hy+66*B.hs,u))},
+  drink(){const u=ez(cl(1.6*Math.sin(t*1.9)+.5)),low=s.attable?-206-drop:B.sh+104;hand(-D,-D*(s.attable?-34:30),low);hand(D,D*L(62,30,u),L(low,B.hy+112*B.hs,u));r.tilt-=D*5*u},
   carry(){hand(D,D*(B.sw+26),B.sh-34);r.lean-=D*3},
   reach(){hand(D,D*(ear+24),B.sh-A*.5)},
   sweep(){const w=16*Math.sin(t*4);hand(D,D*(B.sw+30)+w,B.sh+78);hand(-D,D*34+w*.6,B.sh+58);r.lean=D*5+w*.1}
@@ -623,12 +636,12 @@ function person(c,s,r,g,t,m){
  const arms=[-1,1].map(k=>{const n=k<0?'a':'b',Sh=[k*(B.sw-14),B.sh+19],[El,Hd]=elbow(Sh,[r['h'+n+'x'],r['h'+n+'y']],B.ua,B.fa,k);
   const point=q=='point'&&k==D&&!m.walk,th=Math.atan2(Hd[1]-El[1],Hd[0]-El[0]),hx=n1(Hd[0]+Math.cos(th)*5),hy=n1(Hd[1]+Math.sin(th)*5);
   return{k,Hd,s:tube([Sh,El,Hd],B.aw-5,skin)+sleeveOf(g,B,Sh,El,Hd,k)+(point?ln(`M${hx} ${hy}l${n1(Math.cos(th)*27)} ${n1(Math.sin(th)*27)}`,INK,15)+ln(`M${hx} ${hy}l${n1(Math.cos(th)*27)} ${n1(Math.sin(th)*27)}`,skin,8):'')+C(hx,hy,B.aw*.66,skin,SK3)+ln(`M${n1(hx+Math.cos(th-1.5*k*D)*4)} ${n1(hy+Math.sin(th-1.5*k*D)*4)}l${n1(Math.cos(th-.7*k*D)*9)} ${n1(Math.sin(th-.7*k*D)*9)}`,shade(skin,-.35),3)}});
- let h=s.hold?hold0(s):null;const real=1/(sizeOf(c)||1);let held='',behind='';
+ let h=s.hold?{...hold0(s)}:null;const real=1/(sizeOf(c)||1);let held='',behind='';
  if(h&&!m.passing){const a=arms.find(x=>x.k==D),two=['hold','sit','read','open'].includes(q)&&h.type!='umbrella',k=(h.scale||.9)*real;if(q=='open')h={...h,u:ez(((m.s??9)-.15)/.9)};
   if(h.type=='umbrella'&&!h.svg)held=G(`translate(${pt(a.Hd)}) scale(${D*(h.scale||1)*real} ${(h.scale||1)*real}) rotate(${-14-r.lean*D})`,prop(h));
-  else if(desk)held='';
+  else if(desk&&(['desk','desk_sleep','write'].includes(q)||/^(laptop|book|notebook|paper|pencil|box)$/.test(h.type)&&!['hold','give','read','open'].includes(q))){held='';h.lies=1}
   else if(q=='carry')behind=G(`translate(${D*(B.sw+40)} ${B.sh+22}) rotate(${D*-9}) scale(${k*.86})`,prop(h));
-  else if(two){const by=(arms[0].Hd[1]+arms[1].Hd[1])/2,tall=(TALL[h.type]||0)+(/^(paper|letter|letter_open|book|notebook)$/.test(h.type)&&B.hs>1?26:0);held=G(`translate(${n1((arms[0].Hd[0]+arms[1].Hd[0])/2)} ${n1(by+(q=='sit'?6:26)+tall)}) scale(${k})`,prop(h))}
+  else if(two){const by=(arms[0].Hd[1]+arms[1].Hd[1])/2,tall=(TALL[h.type]||0)+(/^(paper|letter|letter_open|book|notebook)$/.test(h.type)&&B.hs>1?26:0);held=G(`translate(${n1((arms[0].Hd[0]+arms[1].Hd[0])/2+(s.attable&&q=='sit'?D*30:0))} ${n1(by+(q=='sit'?6:26)+tall)}) scale(${k})`,prop(h))}
   else{const hang=HANG[h.type],low=['stand'].includes(q)||m.walk;held=G(`translate(${pt(a.Hd)}) scale(${k})`,G(`translate(0 ${GRIP[h.type]??(low?hang??44:6)})`,prop(h)))}}
  const hat=s.hat===null?null:s.hat||g.hat,hatC=s.hatC||g.hatC,covered=['hood','veil','helmet'].includes(hat),hair=c.hair||'short';
  const rear=hatBack(hat,hatC)+(covered&&hat!='veil'?'':hat=='veil'&&g.full=='habit'?'':hairBack(hair,hc));
@@ -647,9 +660,9 @@ function person(c,s,r,g,t,m){
   return o+up(pack+bodyS+(nap?'':hd))+w+up(A+(nap?onHead(rear)+hd:''))}
  if(lie){const k=d<0?-1:1;return G(`translate(${k*280*r.rot} ${-92*r.rot}) rotate(${-90*k*r.rot})`,(low?'':legs)+up(pack+bodyS+A+hd))+(asleep?zzz(-k*150,-230,t):'')}
  if(desk){const top=thin(R(-116,-180,15,180,'#7a5233')+R(101,-180,15,180,'#7a5233')+R(-106,-180,212,70,'#b98a58')+R(-134,-200,268,24,'#d3a56c',6)+ln('M-90 -146H90','#9a7040',4)),
-  item=h?G(`translate(${(nap?-1:1)*D*92} -198) scale(${(h.scale||.9)*real})`,prop(h)):q=='write'?thin(R(-46,-204,92,8,'#fff',2)):'';
-  return o+up(pack+bodyS+(nap?'':hd))+legs+top+up(A+(nap?onHead(rear)+hd:''))+item+(asleep?zzz(D*60,-420,t):'')}
- return o+(low?up(pack+bodyS)+legs+(g.full||['skirt','longskirt'].includes(g.low)?up(lapCloth(g,B,r,d)):'')+up(hd+held+A):legs+up((back?'':pack)+behind+bodyS+hd+held+A+(back?pack:'')))}
+  item=h&&h.lies?G(`translate(${(nap?-1:1)*D*92} -198) scale(${(h.scale||.9)*real})`,prop(h)):q=='write'?thin(R(-46,-204,92,8,'#fff',2)):'';
+  return o+up(pack+bodyS+(nap?'':hd))+legs+top+up(held+A+(nap?onHead(rear)+hd:''))+item+(asleep?zzz(D*60,-420,t):'')}
+ return o+(low?up(pack+bodyS)+legs+(g.full||['skirt','longskirt'].includes(g.low)?up(lapCloth(g,B,r,d)):'')+up(hd+(s.attable&&['sit','drink'].includes(q)?A+held:held+A)):legs+up((back?'':pack)+behind+bodyS+hd+held+A+(back?pack:'')))}
 // a skirt over the lap, drawn above the thighs
 const lapCloth=(g,B,r,d)=>{const col=g.full?g.fullC:g.lowC;return P(skirtShape(B,B.hip-34,0,g.full&&LONG[g.full]>-50?34:24,0,1,d),col,SK)};
 // under a stiff hat only the sides of the hair show
@@ -710,13 +723,22 @@ market:(t,f)=>heaven(t,f)+R(-200,380,1120,480,'#cdbb9c')+[[-60,'#e0402f'],[230,'
 farm:(t,f)=>heaven(t,f)+P('M-200 640L120 400L330 620L540 440L920 660V900H-200z','#7fae96')+P('M-200 660L20 520L200 650L420 560L920 680V900H-200z','#93bd9a')+R(-200,660,1120,300,'#a9cf6a')+[0,1,2,3,4].map(i=>R(-200,676+i*i*9+i*18,1120,8+i*2,'#8fb655')).join('')+rep(26,i=>ln(`M${-120+i*36} ${n1(812+(i%3)*10)}q${n1(3*Math.sin(f*1.5+i))} -22 ${n1(-6+3*Math.sin(f*1.5+i))} -40M${-120+i*36} ${812+(i%3)*10}q4 -24 12 -36`,i%2?'#c9b84a':'#7fa844',5))+G('translate(150 700) scale(.42)',inked(PROP.carabao()))+thin(P('M500 640L560 570L620 640z','#b89352')+R(516,640,88,56,'#d9b878'))+palm(660,740,.8)+floor('#b99a63',860)+E(200,960,170,14,'#a88a55')+E(560,1060,190,16,'#a88a55')+[60,390,650].map((x,i)=>ln(`M${x} ${900+i*36}l-8 -18M${x} ${900+i*36}l2 -22M${x} ${900+i*36}l12 -15`,'#8fa04a',5)).join(''),
 beach:(t,f)=>heaven(t,f)+P('M420 640Q520 560 640 600T920 640z','#6fa58f')+R(-200,620,1120,260,'#3fa9c4')+R(-200,620,1120,60,'#6cc0d4')+[0,1,2].map(i=>P(`M${n1(-200+20*Math.sin(f+i))} ${690+i*50}q60 -14 120 0t120 0t120 0t120 0t120 0t120 0t120 0t120 0t120 0`,'none','stroke="#fff" stroke-opacity=".5" stroke-width="6"')).join('')+G(`translate(520 ${n1(700+4*Math.sin(f*1.3))})`,thin(P('M-120 0H120Q100 34 80 34H-80Q-100 34 -120 0z','#fff')+R(-120,-6,240,10,'#3466b0',4)+P('M-4 -8V-130L80 -20z','#f2c94c')+ln('M-150 40H150M-90 4L-110 40M90 4L110 40','#8a5a34',6)))+floor('#efd9a4',860)+P('M-200 866q80 -16 160 0t160 0t160 0t160 0t160 0t160 0t160 0V850H-200z','#fff','opacity=".7"')+palm(80,890,1.3)+[180,440,640].map((x,i)=>E(x,970+i*50,60,7,'#dfc68d')).join(''),
 hospital:(t,f)=>R(-200,-200,1120,1100,'#e2f0ef')+R(-200,600,1120,20,'#7cc0b8')+R(-200,620,1120,240,'#cfe5e2')+win(500,280,160,200,t=='night'?'#27336a':'#bfe6f2')+R(300,290,90,90,'#fff',12,SK3)+R(332,303,26,64,'#e0402f')+R(313,322,64,26,'#e0402f')+thin(R(30,640,30,210,'#9fb0b8',6)+R(40,730,390,60,'#fff',10)+R(150,705,285,70,'#7cc0b8',12)+R(65,690,90,45,'#fff',18)+R(410,780,14,70,'#9fb0b8')+R(476,470,9,380,'#9fb0b8')+P('M456 476H506M466 476V492','none')+R(450,492,38,64,'#d8f0f6',8)+R(540,640,130,90,'#3b4451',8)+R(552,652,106,56,'#123a3a')+R(560,730,90,120,'#c8d6da',4))+ln('M556 684h26l9 -22l13 40l10 -18h40','#6ff2a0',4)+ln('M469 556Q470 640 420 700','#a9c4cc',4)+curtain(-60,250,96,520,'#a9d3cf')+floor('#c4d6d5')+tiles('#c4d6d5',856),
-cafe:(t,f)=>R(-200,-200,1120,1100,'#ead9c2')+R(-200,470,1120,390,'#7a5238')+ln(rep(17,i=>`M${-190+i*66} 470V850`),'#68442d',4)+R(-200,460,1120,14,'#5a3a26')
- +R(-34,300,196,260,'#3a2c26',6)+R(-22,312,172,236,`url(#sky_${t})`)+P('M64 312V548M-22 430H150','none','stroke="#3a2c26" stroke-width="8"')
- +R(196,196,330,186,'#8a5a34',6)+R(206,206,310,166,'#2c3331')+T(361,242,27,'COFFEE','#f6e7c8')+[['AMERICANO','90'],['LATTE','120'],['MOCHA','130'],['CROISSANT','85']].map(([m,p],i)=>T(306,274+i*28,18,m,'#e9efe9')+T(470,274+i*28,18,p,'#f2c98a')).join('')
- +R(560,330,180,12,'#5a3a26',3)+R(560,410,180,12,'#5a3a26',3)+[580,612,644,676].map(x=>R(x-11,308,22,22,'#fff',4)+P(`M${x+11} 313q9 5 0 11`,'none','stroke="#fff" stroke-width="4"')).join('')+[584,626,668].map((x,i)=>R(x-16,366,32,44,['#6b4a34','#c98a4a','#4a6b5c'][i],4)+R(x-10,380,20,12,'#f6e7c8',2)).join('')
- +[110,360,610].map(x=>R(x-2,-200,4,330,INK)+P(`M${x-38} 160Q${x-34} 118 ${x} 116Q${x+34} 118 ${x+38} 160z`,'#23262e',SK)+E(x,161,26,7,'#ffe2a0')+C(x,166,64,'#ffe2a0','opacity=".14"')).join('')
- +thin(R(300,640,520,214,'#a87448',6)+R(286,622,548,24,'#e9dfd0',6)+R(312,662,496,176,'#94623a',4)+R(330,520,150,102,'#c9d0d6',8)+R(342,532,126,24,'#8f9aa3',4)+R(358,572,24,16,'#3a3f47',3)+R(424,572,24,16,'#3a3f47',3)+R(362,596,18,20,'#fff',3)+R(428,596,18,20,'#fff',3)+R(520,530,196,92,'#e4f3f6',8,'opacity=".95"')+R(520,574,196,6,'#a87448'))
- +[548,592,636,686].map((x,i)=>E(x,568,17,9,['#d99a4e','#7a4a2b','#e8b86a','#c9743c'][i])+E(x,610,17,9,['#7a4a2b','#e8b86a','#c9743c','#d99a4e'][i])).join('')+C(361,734,34,'#f6e7c8')+R(345,724,30,22,'#7a5238',5)+P('M375 728q12 6 0 13','none','stroke="#7a5238" stroke-width="4"')+pot(-20,850,1.4,'#e9dfd0')+floor('#b98a5e')+planks('#b98a5e',856),
+// a coffee shop, indoors: counter with espresso machine and pastry case, chalkboard menu, warm lamps, wooden floor
+cafe:(t,f)=>{const n=t=='night',steam=(x,y,k)=>ln(`M${x} ${y}q${n1(9*Math.sin(f*2+k))} -14 0 -28t0 -26`,'#fff',5,`opacity="${n1((.35+.2*Math.sin(f*2.4+k))*100)/100}"`);
+ return R(-200,-200,1120,1100,'#d9c3a5')+rep(8,j=>rep(8,i=>R(-200+i*150+(j%2)*75,196+j*42,142,34,['#b9694a','#c27453','#ae6043'][(i*2+j)%3],3)))+R(-200,-200,1120,390,'#5a4034')+R(-200,186,1120,12,'#3b2a20')
+ // window to the street
+ +R(-60,250,230,290,'#3b2a20',4)+R(-46,264,202,262,n?'#27336a':t=='rain'?'#9fb0bb':t=='sunset'?'#f6b98a':'#bfe6f2')+R(-30,400,70,126,n?'#1b244e':'#a9b8a6')+R(52,360,84,166,n?'#202a58':'#c3b39b')+[66,100].map(x=>R(x,384,22,30,n?'#ffdf91':'#e8efe8')+R(x,434,22,30,n?'#ffdf91':'#e8efe8')).join('')+ln('M55 264V526M-46 350H156','#3b2a20',7)
+ // menu
+ +thin(R(200,236,300,226,'#8a5a34',5)+R(213,249,274,200,'#26312c',2))+T(350,284,27,'COFFEE','#f7efd9')+ln('M240 298H460','#c9a34a',3)+['AMERICANO  ₱110','LATTE  ₱140','MOCHA  ₱150','TSOKOLATE  ₱120'].map((m,i)=>T(350,328+i*31,19,m,'#f7efd9')).join('')
+ // shelf with cups and beans
+ +thin(R(528,392,300,16,'#6b4a35')+[552,592,632].map(x=>P(`M${x-14} 366H${x+14}L${x+10} 392H${x-10}z`,'#fff')).join('')+[672,714].map((x,i)=>R(x-16,342,32,50,['#7b4b2a','#3f5f4c'][i],4)+R(x-10,358,20,14,'#f4ead6')).join('')+R(528,300,300,14,'#6b4a35')+[556,604,652,700].map((x,i)=>R(x-15,256,30,44,['#c9a34a','#8a5a34','#e9dcc0','#7b4b2a'][i],5)+R(x-17,248,34,10,'#3b2a20',3)).join(''))
+ // counter
+ +thin(R(236,640,700,216,'#6b4a35')+R(216,622,740,24,'#a86f42',4))+ln(rep(9,i=>`M${280+i*62} 652V846`),'#5a3d2b',4)
+ +thin(R(566,500,170,122,'#c9ced6',9)+R(566,500,170,28,'#a83246',8)+R(584,560,134,14,'#5c6b78')+[610,684].map(x=>R(x-11,572,22,14,'#2a2f3a',3)+P(`M${x-13} 594H${x+13}L${x+9} 616H${x-9}z`,'#fff')).join('')+C(600,543,6,'#f2c94c')+C(622,543,6,'#e0402f'))+steam(612,590,0)+steam(686,590,2)
+ +thin(R(270,508,250,114,'#e6f1f2',7)+R(270,560,250,7,'#a9b8bd')+R(270,604,250,18,'#8a5a34'))+[[300,'#d99a4e'],[350,'#c9803a'],[402,'#d99a4e'],[455,'#7b4b2a'],[496,'#e8b0c0']].map(([x,c])=>E(x,550,20,10,c,SK3)+E(x,595,20,10,shade(c,.12),SK3)).join('')
+ // lamps
+ +[110,350,590].map(x=>R(x-2,-200,4,310,INK)+P(`M${x-44} 158Q${x-38} 104 ${x} 102Q${x+38} 104 ${x+44} 158z`,'#2f2a2a',SK)+E(x,159,40,8,'#ffe9a8')+P(`M${x-40} 162L${x-120} 470H${x+120}L${x+40} 162z`,'#ffe2a0',`opacity="${n?.2:.11}"`)).join('')
+ +pot(30,850,1.5,'#e9dcc0')+floor('#a9764b',850)+R(-200,846,1120,10,'#3b2a20')+planks('#a9764b',866)},
 restaurant:(t,f)=>R(-200,-200,1120,1100,'#efcf9c')+R(-200,560,1120,290,'#b5704c')+R(-200,552,1120,14,'#8a4f32')+[120,360,600].map(x=>R(x-3,-200,6,470,INK)+P(`M${x-45} 320Q${x} 220 ${x+45} 320z`,'#d8372f',SK)+E(x,322,30,7,'#fff3c4')).join('')+R(60,370,250,150,'#fff',5,SK3)+T(185,406,26,'MENU','#d8372f')+['ADOBO  ₱70','SINIGANG  ₱85','SILOG  ₱65'].map((m,i)=>T(185,440+i*28,20,m,INK)).join('')+thin(R(380,440,300,120,'#dfe9ec',5)+R(380,556,300,24,'#c8d0d8')+[420,490,560,630].map((x,i)=>R(x-28,500,56,40,'#9aa4b0',5)+E(x,500,28,8,['#8a4a26','#c98a22','#6fb04f','#c0392b'][i])).join('')+R(90,730,540,26,'#e0402f',8)+R(140,756,24,94,'#5c3720')+R(556,756,24,94,'#5c3720')+E(250,722,60,12,'#fff')+E(470,722,60,12,'#fff')+R(348,680,24,50,'#8a4a26',5))+floor('#a58365')+tiles('#a58365',856),
 jeepney:(t,f,s)=>heaven(t,f)+wires(300)+R(-200,640,1120,220,'#c9c0b2')+jeepSide(s,0,8)+floor('#8a8884',858)+rep(5,i=>R(-60+i*190,1150,110,14,'#f3e6b5')),
 // the same jeepney on the road, seen from the side: the street slides by, the wheels turn, "jeep" on a line says go, slow or stop
@@ -766,22 +788,31 @@ function autoCam(l,li,st,prev,last,s){if(li==0||Object.values(st).some(p=>p.thou
  if(Object.keys(l.set||{}).some(id=>l.set[id].x!==undefined)||l.give)return'wide';
  const m=on.find(id=>STRONG.includes(st[id].mood)&&st[id].mood!=prev[id].mood);let c=m?'close:'+m:l.who&&on.includes(l.who)?'medium:'+l.who:on.length==1?'medium:'+on[0]:on.length==2&&/^(close|medium)/.test(last)?`two:${on[0]},${on[1]}`:'wide';
  if(c==last&&c!='wide')c=on.length==2?`two:${on[0]},${on[1]}`:'wide';return c}
-const COFFEE=/\bcoffee ?(shop|house)\b|\bcaf[eé](?![a-zé])|\bkap[ie]han\b/i,EATERY=/\b(karinderya|carinderia|turo-?turo)\b/i;
-function cafes(){const w=STORY.scenes.map(s=>[s.sign,s.name,...(s.lines||[]).map(l=>l.say)].join(' ')).join(' ');if(COFFEE.test(w)&&!EATERY.test(w))STORY.scenes.forEach(s=>{if(s.place=='restaurant')s.place='cafe'})}
+const k0Give=(l,id)=>l.give&&l.give.from==id;
+/* the table people sit at: always in a cafe, elsewhere with "table":true on the scene; "table":false takes it away */
+function tableAt(s,seats){if(!(s.table??(s.place=='cafe'&&!s.bgSvg))||!seats.length)return null;const v=seats.sort((a,b)=>a.x-b.x);let best=null;
+ for(let i=1;i<v.length;i++){const g=v[i].x-v[i-1].x;if(g<=420&&(!best||g<best.g))best={g,x:(v[i].x+v[i-1].x)/2}}
+ return{x:best?best.x:cl(v[0].x+v[0].d*150,110,610),round:s.place=='cafe'}}
 function build(){let t=0,lastCam='';MODERN=STORY.autocam??Object.values(STORY.cast).some(dressed);dressAll(STORY);
- STORY.scenes.forEach((s,si)=>{const st={},t0=t;(s.people||[]).forEach(p=>st[p.id]={mood:'neutral',pose:'stand',x:360,_free:p.face===undefined,...p,face:p.face??0});for(const p of Object.values(st))if(GESTURE.includes(p.pose)&&(p.sit===true||p.pose=='eat'&&(s.props||[]).some(q=>q.type=='table')))p._sit=1;
+ STORY.scenes.forEach((s,si)=>{const st={},t0=t;(s.people||[]).forEach(p=>st[p.id]={mood:'neutral',pose:'stand',x:360,_free:p.face===undefined,...p,face:p.face??0});
+  const seats=[],cups={};
+  // the same people at the same place again: whoever was sitting there still sits, in the same seat
+  (s.people||[]).forEach(p=>{const o=st[p.id];let was=false;if(si&&!s.fade&&!s.trans&&!s.bgSvg)for(let j=si-1;j>=0;j--){const z=STORY.scenes[j],e=z._end&&z._end[p.id];if(e){if(z.place==s.place&&!z.bgSvg&&seen(e)&&e.seated){was=e.seated;s._again=[...(s._again||[]),p.id];if((z._cups||{})[p.id]&&!p.hold)cups[p.id]=z._cups[p.id];if(p.x===undefined)o.x=e.x;if(p.pose===undefined)o.pose=RESTING[was]}break}if(z.fade||z.trans)break}takeSeat(o,was,false,p.seated)});
   faceAuto(st);let after=null;
   s.lines.forEach((l,li)=>{if(after){after();after=null}const prev=copy(st);
-   for(const k in l.set||{}){st[k]={...(st[k]||{}),...l.set[k]};if(l.set[k].face!==undefined)st[k]._free=false;const p=prev[k],q=l.set[k],n=st[k];if(q.pose||q.x!==undefined)n._sit=p&&(p.pose=='sit'||p._sit)&&n.x==p.x&&GESTURE.includes(n.pose)&&!STANDS.test(l.say)?1:0}
+   for(const k in l.set||{}){st[k]={...(st[k]||{}),...l.set[k]};if(l.set[k].face!==undefined)st[k]._free=false;const a=prev[k]||{};takeSeat(st[k],a.seated,a.x!==undefined&&Math.hypot(a.x-st[k].x,(a.y||0)-(st[k].y||0))>5,l.set[k].seated)}
    const d=l.d||Math.max(1.3,l.say.length/14.5+.35)+(l.gap||0);let pass=null;
    if(l.give){const{from,to,what}=l.give,a=st[from],b=st[to];if(a&&b){const item=what||a.hold,dir=Math.sign(b.x-a.x)||1,keep=(l.set||{})[to]||{};a.hold=item;a.pose=b.pose='give';b.hold=null;a.face=dir;b.face=-dir;a._free=b._free=false;prev[from].hold=item;
-     const wt=Math.max(walkTime(prev[from],a,d),walkTime(prev[to],b,d)),ta=t+Math.min(d-.5,wt+Math.min(.75,d*.35));pass={from,to,item,ta,tb:ta+.32};after=()=>{a.hold=null;a.pose='stand';b.hold=item;b.pose=keep.pose||'hold'}}}
+     const wt=Math.max(walkTime(prev[from],a,d),walkTime(prev[to],b,d)),ta=t+Math.min(d-.5,wt+Math.min(.75,d*.35));pass={from,to,item,ta,tb:ta+.32};after=()=>{a.hold=null;a.pose=RESTING[a.seated]||'stand';b.hold=item;b.pose=keep.pose||RESTING[b.seated]||'hold'}}}
    faceAuto(st);
    const ch=chunk(l.say),tot=ch.reduce((a,c)=>a+c.length+3,0);let q=t;const sp=l.spoken?Math.min(l.spoken,d):d-.12;
    const caps=ch.map(c=>{const e=q+sp*(c.length+3)/tot,r=[q,e,c];q=e;return r});if(caps.length)caps[caps.length-1][1]=t+d;
    const cam=l.cam||s.cam||(MODERN?autoCam(l,li,st,prev,lastCam,s):'wide');lastCam=cam;
-   TL.push({s,si,li,t0:t,t1:t+d,l,caps,prev,st:copy(st),cam,pass});t+=d});
-  TL.filter(x=>x.si==si).forEach(x=>{x.s0=t0;x.s1=t})});
+   for(const id in st){const p=st[id];if(p.seated=='chair'&&p.seat!==false&&seen(p)&&!(p.y<-60)&&!seats.some(q=>Math.abs(q.x-p.x)<90))seats.push({x:p.x,d:Math.sign(+p.face||0)||(p.x<360?1:-1)});
+    if(p.hold&&hold0(p).type=='cup')cups[id]=p.seated?p.hold:null;else if(!p.seated||k0Give(l,id))cups[id]=null}
+   TL.push({s,si,li,left:Object.keys(cups).filter(id=>cups[id]&&!st[id].hold).map(id=>({id,cup:cups[id]})),t0:t,t1:t+d,l,caps,prev,st:copy(st),cam,pass});t+=d});
+  s._end=copy(st);s._cups=cups;s._table=tableAt(s,seats);
+  TL.filter(x=>x.si==si).forEach(x=>{x.s0=t0;x.s1=t;if(s._table)for(const q of[x.st,x.prev])for(const id in q)q[id].attable=q[id].seated=='chair'&&Math.abs(q[id].x-s._table.x)<230})});
  TL.forEach((k,i)=>k.next=TL[i+1]);DUR=t+(STORY.tail??.6)}
 
 /* ---------- camera ---------- wide, medium:id, close:id, two:a,b, item:type */
@@ -812,9 +843,9 @@ function actor(k,id,i,f){const c=STORY.cast[id],a=k.prev[id]||k.st[id],b={...k.s
  const talk=k.l.who==id&&f<(k.l.spoken?k.t0+k.l.spoken:k.t1-.15),m={seed:i*1.7+1,talk,walk:0,v:V,s:a.pose!=b.pose&&k.li>0||k.li==0?f-k.t0-md:9},P0=k.pass;let passing=false;
  if(P0&&(P0.from==id||P0.to==id)){if(f>=P0.ta&&f<P0.tb)passing=true;if(f>=P0.tb)b.hold=P0.to==id?P0.item:null;else if(P0.to==id)b.hold=null}
  let s=b,r;
- if(mv){const dir=Math.sign(b.x-a.x),v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,_sit:0,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
+ if(mv){const dir=Math.sign(b.x-a.x),v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,seated:false,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
  else{r=rig(c,b,f,m);const same=a.pose==b.pose&&a.mood==b.mood&&a.face==b.face&&JSON.stringify(a.hold)==JSON.stringify(b.hold),t0=k.t0+md,w=(f-t0)/.34;
-  if(!same&&w<1&&k.li+md>0){const from=rig(c,md?{...b,_sit:0,pose:'stand',mood:b.mood}:a,f,{...m,talk:false}),e=ez(w);r=mixRig(from,r,e+Math.sin(e*Math.PI)*.06)}
+  if(!same&&w<1&&k.li+md>0){const from=rig(c,md?{...b,seated:false,pose:'stand',mood:b.mood}:a,f,{...m,talk:false}),e=ez(w);r=mixRig(from,r,e+Math.sin(e*Math.PI)*.06)}
   if(a.mood!=b.mood&&k.li>0)m.u=f-k.t0}
  m.passing=passing;const y=GY+py+(V?V*3*Math.sin(f*13+i):0),g=outfitOf(c,b,STORY);if(b.wet)for(const q of['upC','lowC','fullC','overC'])if(g[q])g[q]=shade(g[q],-.22);
  return{id,x,y,sz,s,r,c,m,depth:py+(b.pose=='hug'?1-sz*.5:0),svg:()=>`<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(sz*1000)/1000})">${person(c,s,r,g,f,m)}</g>`}}
@@ -833,7 +864,7 @@ let VIEW=null,SIGN='',THINK='',PAS=null;function frame(f){SIGN=THINK='';PAS=null
   return`<g transform="translate(${p.x} ${n1((p.y||GY+20)+dy)}) scale(${sc.toFixed(3)})">${prop(p)}</g>`};
  const cast=Object.keys(k.st).map((id,i)=>actor(k,id,i,f)).filter(a=>a.x>-420&&a.x<1140&&!a.s.hidden);
  // a door: the way out behind everyone, its leaf in front of whoever stands in it. "open" is the line on which it opens, or true
- const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=doors.map(leaf);
+ const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=doors.map(leaf);if(s._table){const q=s._table;D.push({depth:18,back:'',svg:()=>G(`translate(${n1(q.x)} ${GY+24})`,diningTable(q.round))+k.left.map(c=>{const p=k.st[c.id];return G(`translate(${n1(p.x+(Math.sign(q.x-p.x)||1)*62)} ${GY-196}) scale(.9)`,prop(hold0({hold:c.cup})))}).join('')})}
  let fg=D.map(d=>d.back).join('')+live.filter(p=>p.behind&&p.type!='door').map(draw).join('')+[...cast,...D].sort((a,b)=>a.depth-b.depth).map(a=>a.svg()).join('')+live.filter(p=>!p.behind&&p.type!='door').map(draw).join('');
  if(k.pass&&f>=k.pass.ta&&f<k.pass.tb){const w=a=>{const h=handAt(a.c,a.r,facing(a.s)||1);return[a.x+h[0]*a.sz,a.y+h[1]*a.sz]},A=cast.find(a=>a.id==k.pass.from),Z=cast.find(a=>a.id==k.pass.to),h=hold0({hold:k.pass.item});
   if(A&&Z){const u=ez((f-k.pass.ta)/(k.pass.tb-k.pass.ta)),p=along(w(A),w(Z),u);PAS={x:p[0],y:p[1]+6-14*Math.sin(u*Math.PI),k:(h.scale||.9)*(A.s.scale||1),svg:prop(h)};fg+=G(`translate(${n1(p[0])} ${n1(PAS.y)}) scale(${PAS.k})`,PAS.svg)}}
@@ -853,38 +884,46 @@ let VIEW=null,SIGN='',THINK='',PAS=null;function frame(f){SIGN=THINK='';PAS=null
  if(nx&&outT<1&&MODERN){if(kind(nx)=='fade')dark=Math.max(dark,1-outT);if(kind(nx)=='wipe')o+=P(`M-900 -20H${n1(L(820,-60,cl(outT)))}L${n1(L(720,-160,cl(outT)))} 1300H-900z`,STORY.accent||'#f2c94c');if(kind(nx)=='iris'){const q=n1(820*cl(outT));o+=`<path fill-rule="evenodd" d="M-10 -10H730V1290H-10zM360 640m${-q} 0a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0z"/>`}}
  dark=Math.max(dark,cl((f-(DUR-.5))/.5));if(dark>0)o+=R(0,0,W,H,'#000',0,`opacity="${dark.toFixed(2)}"`);
  const c=k.caps.find(c=>f<c[1]);if(c&&f<TL[TL.length-1].t1){const p=1+.06*Math.exp(-(f-c[0])*16),rw=rows(c[2]),fs=Math.min(rw.length>1?52:58,n1(650/(Math.max(...rw.map(x=>x.length))*.56)));o+=`<g id="cap" transform="translate(360 ${STORY.captionY||1110}) scale(${p.toFixed(3)})">${rw.map((x,i)=>T(0,n1((i-(rw.length-1)/2)*fs*1.14),fs,x,'#fff',`stroke="#0b0b0b" stroke-width="13" stroke-linejoin="round" paint-order="stroke"`)).join('')}</g>`}
- put('top',o);VIEW={k,f,pas:PAS,s,tm,out,cam,cast,live,top:o,GY,ride:/^jeep/.test(s.place)?ride(s,f):{d:0,v:0},at:p=>{const st=TL.find(x=>x.si==k.si&&x.li==(p.from||0)).t0,u=f-st;let dy=0,sc=p.scale||1;
+ put('top',o);VIEW={k,f,pas:PAS,table:s._table||null,left:(s._table&&k.left||[]).map(c=>{const p=k.st[c.id];return{x:p.x+(Math.sign(s._table.x-p.x)||1)*62,svg:prop(hold0({hold:c.cup}))}}),s,tm,out,cam,cast,live,top:o,GY,ride:/^jeep/.test(s.place)?ride(s,f):{d:0,v:0},at:p=>{const st=TL.find(x=>x.si==k.si&&x.li==(p.from||0)).t0,u=f-st;let dy=0,sc=p.scale||1;
   if(p.enter=='drop')dy=u<.32?-900*(1-(u/.32)**2):-22*Math.abs(Math.sin((u-.32)*14))*Math.exp(-(u-.32)*7);if(p.enter=='pop')sc*=u<.3?ez(u/.3)*1.12:1+.12*Math.exp(-(u-.3)*12);return{dy,sc,o:p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0}}};return k}
 /* what someone holds, and where it sits: between both hands, or in the leading hand */
 function heldOf(a){const h0=a.s.hold;if(!h0||a.m.passing)return null;const h=hold0(a.s),q=a.s.pose||'stand',real=1/(sizeOf(a.c)||1),two=['hold','sit','read','open'].includes(q)&&h.type!='umbrella',B=bodyOf(a.c),low=q=='stand'||a.m.walk,big=B.hs>1&&/^(paper|letter|letter_open|book|notebook)$/.test(h.type)?26:0;
- return{h,svg:prop(h),two,k:(h.scale||(h.type=='umbrella'?1:.9))*real,dy:two?(q=='sit'?6:26)+(TALL[h.type]||0)+big:(GRIP[h.type]??(low?HANG[h.type]??44:6))}}
+ return{h,svg:prop(h),two,lies:!!a.r.desk&&(['desk','desk_sleep','write'].includes(q)||/^(laptop|book|notebook|paper|pencil|box)$/.test(h.type)&&!['hold','give','read','open'].includes(q)),dx:a.s.attable&&q=='sit'?(facing(a.s)||1)*30:0,k:(h.scale||(h.type=='umbrella'?1:.9))*real,dy:two?(q=='sit'?6:26)+(TALL[h.type]||0)+big:(GRIP[h.type]??(low?HANG[h.type]??44:6))}}
 
 /* checks.js: what stops the film (check), what needs a second look (look), who wears what (wardrobe),
    and what is hidden or cut off in the real picture (audit) */
-const half=(id,p)=>szOf(id,p)*(p.pose=='lie'?280:/^desk|write/.test(p.pose)?135:102);
+const half=(id,p)=>szOf(id,p)*(p.pose=='lie'?280:/^desk|write/.test(p.pose)||p.seated=='desk'?135:102);
 const wearName=w=>typeof w=='object'?w.outfit||'own mix':w;
 // words in a line that the picture should show: [word, what counts as shown]
 const SHOW=[[/\bpayong\b|\bumbrella\b/i,['umbrella','umbrella_closed']],[/\b(naka|na|maka|makaka)?tulog\b|\bnatutulog\b|\basleep\b|\bsleeping\b/i,['lie','desk_sleep']],[/\b(um|na|naka|uma)?upo\b/i,['sit','desk','desk_sleep','write']],[/\bnakahiga\b|\bhumiga\b/i,['lie']],
- [/\bluhod\b|\blumuhod\b|\bnakaluhod\b/i,['kneel']],[/\bnagmano\b|\bmano po\b/i,['mano']],[/\b(ni|na|yu)?yakap\b|\byumakap\b|\bniyakap\b/i,['hug']],[/\bkumakain\b|\bkumain\b|\bkinain\b/i,['eat','food','plate','baon']],[/\bnagsusulat\b|\bnagsulat\b/i,['write']],[/\bnagwawalis\b|\bnagwalis\b|\bwalis\b/i,['sweep','broom']],[/\bnagdasal\b|\bnagdadasal\b|\bnanalangin\b/i,['pray','kneel']],[/\btumakbo\b|\btumatakbo\b/i,['moves']],
+ [/\bluhod\b|\blumuhod\b|\bnakaluhod\b/i,['kneel']],[/\bnagmano\b|\bmano po\b/i,['mano']],[/\b(ni|na|yu)?yakap\b|\byumakap\b|\bniyakap\b/i,['hug']],[/\bkumakain\b|\bkumain\b|\bkinain\b/i,['eat','food','plate','baon']],[/\bkape\b|\bcoffee\b(?! ?(shop|house))/i,['cup','drink']],[/\b(um)?i?inom\b|\buminom\b/i,['drink','cup','bottle']],[/\bnagsusulat\b|\bnagsulat\b/i,['write']],[/\bnagwawalis\b|\bnagwalis\b|\bwalis\b/i,['sweep','broom']],[/\bnagdasal\b|\bnagdadasal\b|\bnanalangin\b/i,['pray','kneel']],[/\btumakbo\b|\btumatakbo\b/i,['moves']],
  [/\bbigas\b|\bsako\b/i,['sack']],[/\bpera\b|\bbayad\b|\bsweldo\b/i,['money']],[/\bcellphone\b|\bphone\b/i,['phone']],[/\bsulat\b|\bliham\b/i,['letter','letter_open','paper']],[/\blibro\b/i,['book']],[/\bbulaklak\b/i,['flowers']],[/\bregalo\b/i,['gift']],[/\bsusi\b/i,['key']],[/\blaptop\b/i,['laptop']],[/\bcake\b/i,['cake']],[/\bbaon\b/i,['baon']],[/\bdiploma\b/i,['diploma']],[/\bkahon\b/i,['box']],[/\bmedalya\b/i,['medal']],[/\bgamot\b/i,['medicine']],[/\bbisikleta\b/i,['bicycle']],[/\btricycle\b/i,['tricycle']],[/\bkalabaw\b/i,['carabao']],[/\baso\b/i,['dog']],[/\bpusa\b/i,['cat']],[/\bbasket\b/i,['basket']],
  [/\btinapay\b|\bpandesal\b/i,['bread','groceries']],[/\bgatas\b/i,['milk','groceries','bottle']],[/\bsapatos\b/i,['shoes','shoebox','feet']],[/\btsinelas\b/i,['tsinelas','wears tsinelas','feet']],[/\bsobre\b/i,['letter','letter_open']],[/\blitrato\b|\blarawan\b/i,['photo']],
  [/\bkumatok\b|\bkumakatok\b/i,['knock']],[/\bpinto\b/i,['door','doorstep']],[/\bmanibela\b/i,['drive','drive_hurt','slump']],[/\bdibdib\b/i,['chest','drive_hurt']],[/\bd[iy]?ya?ket\b|\bjacket\b/i,['wears jacket']],[/\bbinuksan\b.*\bsobre\b/i,['open']]];
 // where a line says we are. A place that contradicts it is the first thing a viewer notices
 const INDOORS=/\b(pumasok|nakapasok|(na)?sa loob|sala|kusina|kwarto|kuwarto|silid|sopa)\b/i,DRIVING=/\b(pinaandar|(nag|nagma|mag)maneho|manibela|pasahero)\b/i,FEEL=[[/\b(ngumiti|nakangiti|ngumingiti)\b/i,['happy','proud','love','laugh','shy','smug']],[/\b(umiyak|umiiyak|naiyak|luha)\b/i,['cry']],[/\b(nagulat|gulat)\b/i,['shock']],[/\b(natawa|tumawa)\b/i,['laugh','happy']]];
+const CAFE=/\b(coffee ?shop|coffee ?house|caf[eé]|kapihan)(?![\wé])/i,EATERY=/\b(karinder[iy]+a|carinderia|turo-?turo)\b/i,
+ // words that give someone a reason to get up, and to sit down
+ UP=/tayo\b|tumayo|tumindig|bumangon|lumapit|lapit|umalis|aalis|paalis|lumabas|lalabas|pumunta|lumakad|naglakad|tumakbo|sumayaw|sumalubong|salubong|paalam|yakap|yumakap|uuwi|umuwi|stood|stand|left|leave|walk/i,DOWN=/upo\b|umupo|naupo|tabi|sat\b|sit\b|seat/i;
 const PEOPLE=[[/\b(titser|teacher|guro|ma'?am)\b/i,['teacher','principal']],[/\b(father|pari|padre)\b/i,['priest']],[/\b(pulis)\b/i,['police']],[/\b(doktor|doktora|doc)\b/i,['doctor']],[/\b(nurse|nars)\b/i,['nurse']],[/\bmagsasaka\b/i,['farmer']],[/\b(tindera|tindero)\b/i,['vendor']],[/\b(guard|gwardya)\b/i,['guard']],[/\btanod\b/i,['tanod']],[/\b(kapitan)\b/i,['kapitan']],[/\b(madre|sister)\b/i,['nun']]];
 function look(){const o=[],at=k=>`scene ${k.si+1} line ${k.li+1}`;
- TL.forEach(k=>{const v=[];Object.entries(k.st).forEach(([id,p])=>{v.push(p.pose);if(!seen(p))return;for(const h of[p.hold,p.pocket,p.thought])if(h){v.push(h.svg?'svg':h.type||h);if(h.on)v.push(h.on.type||h.on)}const g=outfitOf(STORY.cast[id],p,STORY);v.push('wears '+g.feet,'wears '+(g.over||''));if(k.prev[id]&&k.prev[id].x!=p.x)v.push('moves')});if(k.pass){const h=hold0({hold:k.pass.item});v.push(h.type);if(h.on)v.push(h.on.type||h.on)}v.push(k.cam.split(':')[0],k.s.place);
+ TL.forEach(k=>{const v=[];Object.entries(k.st).forEach(([id,p])=>{v.push(p.pose);if(!seen(p))return;if(p.seated)v.push(p.seated=='desk'?'desk':'sit');for(const h of[p.hold,p.pocket,p.thought])if(h){v.push(h.svg?'svg':h.type||h);if(h.on)v.push(h.on.type||h.on)}const g=outfitOf(STORY.cast[id],p,STORY);v.push('wears '+g.feet,'wears '+(g.over||''));if(k.prev[id]&&k.prev[id].x!=p.x)v.push('moves')});if(k.pass){const h=hold0({hold:k.pass.item});v.push(h.type);if(h.on)v.push(h.on.type||h.on)}v.push(k.cam.split(':')[0],k.s.place);
   (k.s.props||[]).forEach(p=>{if(k.li>=(p.from||0)&&k.li<=(p.to??99)){v.push(p.svg?'svg':p.type);if(p.on)v.push(p.on.type||p.on)}});if(k.s.bgSvg)v.push('svg');if(k.s.place=='farm')v.push('carabao');
   SHOW.forEach(([re,w])=>{const m=k.l.say.match(re);if(m&&!w.some(x=>v.includes(x))&&!(v.includes('svg')&&w.some(x=>PROP[x])))o.push(`${at(k)}: says "${m[0]}" but the picture has no ${w.join(' / ').replace('wears ','one wearing a ')}`)});
   const jobs=Object.keys(k.st).map(id=>STORY.cast[id].job);PEOPLE.forEach(([re,w])=>{const m=k.l.say.match(re);if(m&&!w.some(x=>jobs.includes(x)))o.push(`${at(k)}: says "${m[0]}" but nobody there has the job ${w.join(' / ')}`)});
   const pl=k.s.place,on=Object.values(k.st).filter(seen),say=k.l.say;let m;
   if((m=say.match(INDOORS))&&!k.s.bgSvg&&OUTDOOR.includes(pl)&&pl!='doorstep'&&pl!='plain')o.push(`${at(k)}: WRONG PLACE, says "${m[0]}" but "${pl}" is outdoors; use sala, kitchen, bedroom, classroom or another room`);
   if(pl=='house'&&k.li==0&&on.some(p=>[...SEATED,'write','read','eat','lie'].includes(p.pose)))o.push(`${at(k)}: "house" shows the OUTSIDE of a house, but people sit, read, eat or sleep there; use sala, kitchen or bedroom if they are home`);
-  const spot=say+' '+(k.s.sign||'');if(pl=='restaurant'&&(m=spot.match(COFFEE)))o.push(`${at(k)}: WRONG PLACE, says "${m[0]}" but "restaurant" is a karinderya; use place cafe`);if(pl=='cafe'&&(m=spot.match(EATERY)))o.push(`${at(k)}: WRONG PLACE, says "${m[0]}" but "cafe" is a coffee shop; use place restaurant`);
+  for(const x of new Set([say,k.li==0&&k.s.sign||''])){if((m=x.match(CAFE))&&!k.s.bgSvg&&pl!='cafe')o.push(`${at(k)}: WRONG PLACE, "${m[0]}" but the place is "${pl}"${pl=='restaurant'?', which is drawn as a karinderya':''}; use cafe if they are there now`);
+   if((m=x.match(EATERY))&&!k.s.bgSvg&&pl!='restaurant')o.push(`${at(k)}: WRONG PLACE, "${m[0]}" but the place is "${pl}"; use restaurant if they are there now`)}
+  Object.entries(k.st).forEach(([id,p])=>{const a=k.prev[id];if(!seen(p))return;const moved=a&&(a.x!=p.x||(a.y||0)!=(p.y||0)),nx=TL[TL.indexOf(k)+1],leaves=nx&&nx.si==k.si&&nx.st[id]&&nx.st[id].x!=p.x;
+   if(k.li>0&&a&&!moved&&a.seated&&!p.seated&&p.pose=='stand'&&!leaves&&!UP.test(say))o.push(`${at(k)}: ${id} stands up but the line gives no reason; use pose sit, or a gesture, to keep them in the chair`);
+   if(k.li>0&&a&&!moved&&!a.seated&&p.seated&&!DOWN.test(say))o.push(`${at(k)}: ${id} sits down but the line gives no reason; seat them from the first line of the scene`);
+   if(k.li==0&&(k.s._again||[]).includes(id)&&!p.seated&&!UP.test(say))o.push(`${at(k)}: ${id} was sitting here in the last scene and now stands; leave "pose" out to keep them seated`);
+   if(['eat','drink'].includes(p.pose)&&!p.seated&&['cafe','restaurant','kitchen','sala'].includes(pl)&&(k.li==0||a.pose!=p.pose))o.push(`${at(k)}: ${id} ${p.pose}s standing up; add "seated":true`)});
   if((m=say.match(DRIVING))&&!k.s.bgSvg&&!/^jeep_/.test(pl))o.push(`${at(k)}: WRONG PLACE, says "${m[0]}" but nobody is driving; use place jeep_drive (driver's seat), jeep_in or jeep_road`);
   FEEL.forEach(([re,w])=>{if((m=say.match(re))&&on.length&&!on.some(p=>w.includes(p.mood)))o.push(`${at(k)}: says "${m[0]}" but nobody looks ${w[0]}`)});
   if(k.l.who&&!seen(k.st[k.l.who]))o.push(`${at(k)}: ${k.l.who} speaks from outside the picture`)});
- TL.forEach((k,i)=>{const p=TL[i-1];if(!p||p.si==k.si||k.s.place!=p.s.place||k.s.fade||k.s.trans||(k.s.time||'day')!=(p.s.time||'day')||STANDS.test(k.l.say))return;for(const id in k.st){const a=p.st[id],b=k.st[id];if(a&&seen(a)&&seen(b)&&(a.pose=='sit'||a._sit)&&!SEATED.includes(b.pose)&&!b._sit&&b.pose!='write')o.push(`${at(k)}: ${id} was sitting a moment ago but stands now; start them with pose sit, or "sit":true with another pose, unless the line says they stand up`)}});
  // stillness: three lines in a row in which nobody moves, turns, changes pose, or picks anything up
  let run=0;TL.forEach((k,i)=>{const p=TL[i-1],key=x=>JSON.stringify(Object.entries(x.st).map(([id,s])=>[id,s.x,s.pose,s.face,s.hold]));run=p&&p.si==k.si&&key(p)==key(k)&&!k.pass?run+1:0;if(run==2)o.push(`${at(k)}: nobody has moved for three lines; give someone an action`)});
  let same=0;TL.forEach((k,i)=>{const p=TL[i-1];same=p&&p.cam==k.cam&&k.cam!='wide'?same+1:0;if(same==2)o.push(`${at(k)}: third shot in a row with the camera on ${k.cam}`)});
@@ -913,7 +952,7 @@ function dress(){const o=[],C0=STORY.cast,looks={};
 const wardrobe=()=>STORY.scenes.map((s,i)=>`${i+1} ${s.place||'drawn place'}${s.time?', '+s.time:''}${s.event?', '+s.event:''}: `+((s.people||[]).map(p=>{const g=outfitOf(STORY.cast[p.id],p,STORY);return`${p.id} = ${g.is||wearName(p._wear.wear)} (${p._wear.why})`}).join('; ')||'nobody'));
 function check(){const e=[],has=(a,v,m)=>{if(v!==undefined&&v!==null&&!a.includes(v))e.push(`${m}: "${v}" is not one of ${a.join(', ')}`)},wearOk=(w,m)=>{const x=wearName(w);if(typeof w=='object'&&!w.outfit)return;if(w)has([...Object.keys(WEAR),...Object.keys(OLD),'uniform'],x,m)},thoughtOk=(p,m)=>{for(const f of['thought','pocket']){const h=p[f];if(!h||h.svg)continue;const t=h.type||h;if(f=='thought'&&t[0]=='@'){if(!STORY.cast[t.slice(1)])e.push(`${m} thought: "${t.slice(1)}" is not in cast`)}else has(Object.keys(PROP),t,`${m} ${f}`)}};
  for(const id in STORY.cast){const c=STORY.cast[id],n='cast.'+id;c.id=id;has(HAIR,c.hair,n+'.hair');has(Object.keys(BODY),c.age,n+'.age');has(Object.keys(JOB),c.job,n+'.job');has(['m','f'],c.sex,n+'.sex');has(['slim','big','strong'],c.build,n+'.build');if(c.outfit)wearOk(c.outfit,n+'.outfit');for(const k in c.outfits||{})wearOk(c.outfits[k],`${n}.outfits.${k}`)}
- try{cafes()}catch{}STORY.scenes.forEach((s,i)=>{const n=`scene ${i+1}`;if(!s.bgSvg)has(Object.keys(BG),s.place||'(missing)',n+' place');has(Object.keys(SKY),s.time,n+' time');has(Object.keys(EVENT),s.event,n+' event');has(['cut','fade','wipe','iris'],s.trans,n+' trans');if(s.decor)has(Object.keys(DECOR),s.decor,n+' decor');if(!s.lines?.length)e.push(n+': no lines');if(s.sign&&s.sign.length>20)e.push(n+': sign is over 20 characters');
+ STORY.scenes.forEach((s,i)=>{const n=`scene ${i+1}`;if(!s.bgSvg)has(Object.keys(BG),s.place||'(missing)',n+' place');has(Object.keys(SKY),s.time,n+' time');has(Object.keys(EVENT),s.event,n+' event');has(['cut','fade','wipe','iris'],s.trans,n+' trans');if(s.decor)has(Object.keys(DECOR),s.decor,n+' decor');if(!s.lines?.length)e.push(n+': no lines');if(s.sign&&s.sign.length>20)e.push(n+': sign is over 20 characters');
   (s.props||[]).forEach(p=>{if(!p.svg)has(Object.keys(PROP),p.type,n+' prop');if(typeof p.x!='number')e.push(n+' prop needs x')});
   const ids=(s.people||[]).map(p=>p.id);(s.people||[]).forEach(p=>{if(!STORY.cast[p.id])e.push(`${n}: "${p.id}" is not in cast`);if(p.wear)wearOk(p.wear,`${n} ${p.id} wear`);thoughtOk(p,`${n} ${p.id}`)});has(Object.keys(PACE),s.jeep,n+' jeep');if(s.driver&&!STORY.cast[s.driver])e.push(`${n}: driver "${s.driver}" is not in cast`);
   (s.lines||[]).forEach((l,j)=>{const m=`${n} line ${j+1}`;if(!l.say)e.push(m+': say is empty');if(l.who&&!ids.includes(l.who))e.push(`${m}: speaker "${l.who}" is not in people`);for(const d in l.set||{})if(!ids.includes(d))e.push(`${m}: set "${d}" is not in people`);
