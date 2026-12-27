@@ -1,5 +1,6 @@
 /* The story cartoon engine from the pinoy-story-animation skill, wrapped so a page can call it.
-   storyEngine(story) returns {errors, duration, lines, mids, frame(seconds)}; frame gives SVG markup, 720 by 1280. */
+   storyEngine(story) returns {errors, look, duration, lines, mids, frame(seconds)}; frame gives SVG markup, 720 by 1280.
+   look lists words, such as payong or tulog, that a line says but the picture does not show. */
 function storyEngine(STORY){
 
 const INK='#1c1210',W=720,H=1280,GY=1010;
@@ -63,18 +64,25 @@ diploma:c=>R(-60,-44,120,32,c||'#fbf3dc',14)+R(-9,-48,18,40,'#d8372f',3),
 key:c=>C(-30,-24,20,c||'#f2c23a')+C(-30,-24,7,'#fff')+P('M-10 -24H50V-6M32 -24V-8','none','stroke-width="9"'),
 heart:c=>P('M0 0Q-72 -52 -50 -88Q-22 -114 0 -78Q22 -114 50 -88Q72 -52 0 0z',c||'#e0405a'),
 table:c=>R(-150,-130,300,24,c||'#a7774a',6)+R(-130,-106,20,106,'#7a5233')+R(110,-106,20,106,'#7a5233'),
+umbrella:c=>P('M0 26V-330','none','stroke-width="15"')+P('M0 26V-330','none','style="stroke:#c9ced6;stroke-width:7"')+P('M-200 -300Q-190 -470 0 -480Q190 -470 200 -300Q150 -330 100 -300Q50 -330 0 -300Q-50 -330 -100 -300Q-150 -330 -200 -300z',c||'#d8372f')+P('M-100 -300Q-80 -430 0 -480Q80 -430 100 -300M0 -480V-496','none'),
+umbrella_closed:c=>P('M0 -150V-172Q0 -190 16 -186','none','stroke-width="9"')+P('M-15 -148H15L4 -10L0 0L-4 -10z',c||'#d8372f')+R(-13,-116,26,9,'#fff',3),
 chair:c=>R(-50,-200,100,110,c||'#a7774a',8)+R(-58,-96,116,20,'#8a5a34',5)+R(-50,-76,14,76,'#7a5233')+R(36,-76,14,76,'#7a5233')
 };
-const prop=p=>`<g ${SK}>${p.svg||PROP[p.type](p.color)}</g>${p.label?T(0,p.type=='sack'?-42:-35,p.label.length>6?18:25,p.label,p.ink||INK):''}`;
+// an adult is 560 tall = 165 cm, so 1 cm = 3.4 units; SIZE brings the drawings above to real size
+const SIZE={sack:2.1,box:1.35,bag:1.2,table:1.5,chair:1.35};
+const prop=p=>`<g transform="scale(${p.svg?1:SIZE[p.type]||1})"><g ${SK}>${p.svg||PROP[p.type](p.color)}</g>${p.label?T(0,p.type=='sack'?-42:-35,p.label.length>6?18:25,p.label,p.ink||INK):''}</g>`;
 
 /* ---------- people ---------- */
-const POSES=['stand','wave','point','give','hold','cheer','hips','think','cover','phone','pray'];
+const POSES=['stand','wave','point','give','hold','cheer','hips','think','cover','phone','pray','sit','desk','desk_sleep','lie'];
 const MOODS=['happy','neutral','sad','cry','shock','angry','smug','laugh','worried','love','sleepy'];
-const HAIR=['short','side','spiky','curly','bald','cap','long','bob','ponytail','bun','pigtails'];
+const HAIR=['short','side','spiky','flat','curtain','curly','bald','cap','long','bob','ponytail','bun','pigtails'];
 function arms(pose,f,t){ // [side, elbowX, elbowY, handX, handY] in local space, f = facing
  const s=Math.sin(t*2)*3, d=f||1, rest=k=>[k,k*80,-225,k*86,-150+s];
  const ex={wave:()=>[d,d*118,-258,d*(142+16*Math.sin(t*11)),-372],point:()=>[d,d*112,-262,d*182,-286+s],give:()=>[d,d*112,-236,d*172,-250+s],think:()=>[d,d*104,-238,d*62,-338+s],phone:()=>[d,d*124,-262,d*104,-392]}[pose];
  if(ex)return[rest(-d),ex()];
+ if(pose=='sit')return[-1,1].map(k=>[k,k*88,-222,k*42+d*22,-132]);
+ if(pose=='desk')return[-1,1].map(k=>[k,k*106,-226,k*40,-206]);
+ if(pose=='desk_sleep')return[-1,1].map(k=>[k,k*128,-216,k*-20,-204]);
  if(pose=='hold')return[-1,1].map(k=>[k,k*92,-226,k*48,-212+s]);
  if(pose=='cheer')return[-1,1].map(k=>[k,k*124,-318,k*138,-432+14*Math.sin(t*10)]);
  if(pose=='hips')return[-1,1].map(k=>[k,k*118,-232,k*66,-182]);
@@ -87,6 +95,8 @@ function hairFront(h,c,d,col){const o=SK;
  if(h=='bald')return P('M-50 -500q24 -16 54 -14','none','stroke="#fff" stroke-opacity=".45" stroke-width="7" stroke-linecap="round"');
  if(h=='cap')return P('M-108 -452Q-108 -548 0 -548Q108 -548 108 -452z',col||'#d8372f',o)+P(d<0?'M40 -466H-150Q-160 -440 -130 -440H40z':'M-40 -466H150Q160 -440 130 -440H-40z',col||'#d8372f',o);
  if(h=='spiky')return P('M-109 -425Q-118 -500 -88 -524L-66 -508L-50 -550L-20 -526L6 -562L30 -528L64 -550L74 -512L104 -500Q116 -470 109 -425L88 -470L56 -446L28 -476L-6 -446L-38 -476L-70 -444L-90 -468z',c,o);
+ if(h=='flat')return P('M-109 -418Q-116 -470 -102 -500Q-104 -546 -70 -550L64 -556Q106 -552 102 -500Q116 -470 109 -418L92 -462Q0 -486 -92 -462z',c,o);
+ if(h=='curtain')return P('M-108 -400Q-128 -545 0 -546Q128 -545 108 -400Q100 -440 84 -462Q40 -472 4 -512Q-36 -472 -84 -462Q-100 -440 -108 -400z',c,o)+P('M4 -512Q0 -530 8 -542','none','stroke="#fff" stroke-opacity=".3" stroke-width="5"');
  if(h=='curly')return P('M-107 -430Q-104 -528 0 -528Q104 -528 107 -430Q84 -484 50 -466Q22 -488 -6 -466Q-34 -488 -58 -462Q-88 -476 -107 -430z',c,o);
  if(['long','bob','ponytail','pigtails','bun'].includes(h))return P('M-109 -412Q-122 -532 0 -532Q122 -532 109 -412Q98 -470 '+(d<0?'-24 -500Q-72 -478 -109 -412':'30 -500Q-60 -486 -109 -412')+'z',c,o);
  const m=d<0?-1:1;return `<g transform="scale(${m} 1)">${P(h=='side'?'M-109 -412Q-124 -532 0 -532Q122 -532 109 -416Q96 -462 74 -458Q-10 -458 -40 -500Q-60 -456 -90 -452Q-104 -440 -109 -412z':'M-109 -420Q-122 -532 0 -532Q122 -532 109 -420Q100 -470 70 -476L46 -454L18 -480L-12 -454L-40 -480L-66 -454L-88 -468Q-104 -452 -109 -420z',c,o)}</g>`;
@@ -114,12 +124,21 @@ function face(m,d,talk,t,seed,c){
  const gl=c.glasses?`<g fill="#fff" fill-opacity=".22" stroke="${INK}" stroke-width="5">${C(x-33,y,25,'#fff')}${C(x+33,y,25,'#fff')}<path d="M${x-8} ${y}h16"/></g>`:'';
  return ex+eye(-1)+eye(1)+gl+brow(-1)+brow(1)+mo;
 }
+const zzz=(x,y,t)=>[0,1,2].map(i=>{const q=(t*.4+i/3)%1;return `<text x="${(x+q*46).toFixed(1)}" y="${(y-q*120).toFixed(1)}" font-family="Arial,sans-serif" font-weight="700" font-size="${(26+q*30).toFixed(1)}" fill="#fff" stroke="${INK}" stroke-width="7" paint-order="stroke" opacity="${Math.min(1,4*(1-q),6*q).toFixed(2)}">Z</text>`}).join('');
 function person(c,s,t,walk,talk,seed){
+ const h0=s.hold?(typeof s.hold=='string'?{type:s.hold}:s.hold):null,umb=h0&&h0.type=='umbrella'&&!h0.svg;
+ if(umb&&!['sit','desk','desk_sleep','lie'].includes(s.pose))s={...s,pose:'give'};
+ const pose=s.pose||'stand',lie=pose=='lie',desk=pose=='desk'||pose=='desk_sleep',nap=pose=='desk_sleep',seat=desk||pose=='sit',asleep=nap||(lie&&s.mood=='sleepy');
+ if(nap)s={...s,mood:'sleepy'};
  const skin=SKIN[c.skin]||c.skin||SKIN.tan,hc=c.hairColor||'#241813',top=c.top||'#2272b4',bot=c.bottom||'#33363f',d=s.face||0;
  const limb=c.limbs=='skin'?skin:'#2b1a17',dress=c.outfit=='dress',skirt=c.outfit=='skirt';
  const sw=walk?Math.sin(t*12)*26:0,bob=walk?-Math.abs(Math.sin(t*12))*9:Math.sin(t*2.4+seed)*2.5;
  const line=(p,w,co)=>`<path d="${p}" fill="none" stroke="${INK}" stroke-width="${w+7}" stroke-linecap="round" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${co}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
- let g=E(0,4,105,15,'#000','opacity=".2"');
+ let g=lie?'':E(0,4,105,15,'#000','opacity=".2"');
+ const chair=seat&&s.seat!==false;
+ if(chair)g+=`<g ${SK}>${R(-86,-300,172,170,'#a7774a',14)}${R(-80,-100,16,100,'#7a5233')}${R(64,-100,16,100,'#7a5233')}${R(-92,-108,184,24,'#8a5a34',6)}</g>`;
+ if(seat)for(const k of[-1,1]){const kx=k*38+d*34,fx=kx+d*6;g+=line(`M${k*30} -84L${kx} -78L${fx} -12`,10,limb)+P(`M${fx-15} -14h30l${d*8} 16h-34z`,c.shoes||'#3a211a',SK);}
+ else
  for(const k of[-1,1]){const fx=k*30+k*sw,fy=walk?-Math.max(0,k*Math.cos(t*12))*16:0;g+=line(`M${k*30} -110L${fx} ${-12+fy}`,10,limb)+P(`M${fx-15} ${-14+fy}h${30}l${d*8} 16h-34z`,c.shoes||'#3a211a',SK);}
  let b=hairBack(c.hair,hc);
  if(!dress&&!skirt)b+=P('M-70 -170H70L68 -108Q60 -92 30 -92H-30Q-60 -92 -68 -108z',bot,SK);
@@ -131,10 +150,17 @@ function person(c,s,t,walk,talk,seed){
  if(c.apron)b+=P('M-36 -290H36L52 -120H-52z',c.apron===true?'#fff':c.apron,SK);
  b+=P('M-46 -330Q0 -345 46 -330Q66 -318 72 -160Q0 -146 -72 -160Q-66 -318 -46 -330z','url(#shB)');
  const head=E(0,-428,109,103,skin,SK)+E(0,-428,107,101,'url(#shH)')+hairFront(c.hair||'short',hc,d||1,c.capColor)+face(s.mood||'neutral',d,talk,t,seed,c);
- const tilt=(s.mood=='sad'||s.mood=='cry')?d*3+2:s.mood=='laugh'?Math.sin(t*9)*3:talk?Math.sin(t*5)*1.6:0;
+ const tilt=nap?(d||1)*68+Math.sin(t*1.6)*1.5:s.mood=='sleepy'&&!lie?(d||1)*(9+7*Math.sin(t*1.5)):(s.mood=='sad'||s.mood=='cry')?d*3+2:s.mood=='laugh'?Math.sin(t*9)*3:talk?Math.sin(t*5)*1.6:0;
  const A=arms(s.pose||'stand',d,t),arm=A.map(a=>line(`M${a[0]*55} -300L${a[1]} ${a[2]}L${a[3]} ${a[4]}`,10,limb)+C(a[3],a[4],13,limb,SK)).join('');
- let held='';if(s.hold){const h=typeof s.hold=='string'?{type:s.hold}:s.hold,a=A[1];const both=s.pose=='hold';held=`<g transform="translate(${both?0:a[3]} ${both?-176:a[4]+(s.pose=='stand'||!s.pose?(h.type=='bag'?140:44):-4)}) scale(${h.scale||.9})">${prop(h)}</g>`;}
- const hd=`<g transform="rotate(${tilt.toFixed(2)} 0 -330)">${head}</g>`;
+ let held='';if(h0){const h=h0,a=A[1],both=s.pose=='hold'||s.pose=='sit',real=1/(c.size||1);
+  if(umb)held=`<g transform="translate(${a[3]} ${a[4]}) scale(${(d<0?-1:1)*(h.scale||1)*real} ${(h.scale||1)*real}) rotate(-14)">${prop(h)}</g>`;
+  else if(desk)held=`<g transform="translate(${(nap?-1:1)*(d||1)*96} -198) scale(${(h.scale||.9)*real})">${prop(h)}</g>`;
+  else held=`<g transform="translate(${both?0:a[3]} ${both?(h.type=='sack'?-70:-176):a[4]+(pose=='stand'||lie?(h.type=='umbrella_closed'?158:h.type=='bag'?140:44):-4)}) scale(${(h.scale||.9)*real})">${prop(h)}</g>`;}
+ const hd=nap?`<g transform="translate(${(d||1)*18} 118) rotate(${tilt.toFixed(2)} 0 -428)">${head}</g>`:`<g transform="rotate(${tilt.toFixed(2)} 0 -330)">${head}</g>`;
+ const top2=desk?`<g ${SK}>${R(-112,-180,16,180,'#7a5233')}${R(96,-180,16,180,'#7a5233')}${R(-104,-180,208,84,'#b98a58')}${R(-132,-200,264,24,'#d3a56c',6)}</g>`:'';
+ const zz=asleep?zzz(nap?(d||1)*60:70,nap?-430:-440,t):'';
+ if(lie){const m=d<0?-1:1;return `<g transform="translate(${-m*-280} -104) rotate(${-90*m})">${g+b+held+arm+hd}</g>`+(asleep?zzz(-m*150,-230,t):'');}
+ if(desk)return g+`<g transform="translate(0 ${(seat?bob*.4:bob).toFixed(1)})">${b}${nap?'':hd}</g>${top2}${nap?arm+hd:arm}${held}${zz}`;
  return g+`<g transform="translate(0 ${bob.toFixed(1)})">${b}${hd}${held}${arm}</g>`;
 }
 
@@ -148,7 +174,8 @@ function build(){let t=0;STORY.scenes.forEach((s,si)=>{const st={},t0=t;(s.peopl
   TL.push({s,si,li,t0:t,t1:t+d,l,caps,prev,st:JSON.parse(JSON.stringify(st))});t+=d});
  TL.filter(x=>x.si==si).forEach(x=>{x.s0=t0;x.s1=t})});DUR=t+(STORY.tail??.6)}
 function camera(k,f){const z0={wide:1,medium:1.22,close:1.8};const [shot,who]=(k.l.cam||k.s.cam||'wide').split(':');const z=z0[shot]||1,p=k.st[who];
- const u=(f-k.s0)/(k.s1-k.s0),z2=z*(1.02+.06*(k.si%2?1-u:u)),sc=p?(STORY.cast[who].size||1):1;return{z:z2,x:p?p.x:360,y:p?GY-(shot=='close'?400:325)*sc:640,dx:(k.si%2?-1:1)*10*(u-.5)}}
+ const u=(f-k.s0)/(k.s1-k.s0),z2=z*(1.02+.06*(k.si%2?1-u:u)),sc=p?(STORY.cast[who].size||1)*(p.scale||1):1;const lie=p&&p.pose=='lie',nap=p&&p.pose=='desk_sleep';
+ return{z:z2,x:p?p.x-(lie?(p.face<0?-1:1)*(shot=='close'?148:0)*sc:0):360,y:p?GY+(p.y||0)-(lie?190:nap?(shot=='close'?320:290):shot=='close'?400:325)*sc:640,dx:(k.si%2?-1:1)*10*(u-.5)}}
 function frame(f){f=cl(f,0,DUR-.001);const k=TL.find(x=>f<x.t1)||TL[TL.length-1],s=k.s,tm=s.time||'day';
  const cam=camera(k,f),vis=360/cam.z,X=cl(cam.x,vis-30,750-vis),Y=cl(cam.y,640/cam.z-20,1300-640/cam.z);
  const tr=(q)=>{const z=1+(cam.z-1)*q;return`translate(${(360+cam.dx*q).toFixed(2)} 640) scale(${z.toFixed(4)}) translate(${(-L(360,X,cam.z>1.1?q:0)).toFixed(2)} ${(-L(640,Y,cam.z>1.1?q:0)).toFixed(2)})`};
@@ -160,7 +187,7 @@ function frame(f){f=cl(f,0,DUR-.001);const k=TL.find(x=>f<x.t1)||TL[TL.length-1]
  const back=(s.props||[]).filter(p=>k.li>=(p.from||0)&&k.li<=(p.to??99)).map(p=>p.behind);
  o+=ps.filter((_,i)=>back[i]).join('');
  Object.keys(k.st).map((id,i)=>{const a=k.prev[id]||k.st[id],b=k.st[id],dist=Math.abs(a.x-b.x),md=Math.min(k.t1-k.t0,Math.max(.4,dist/330)),u=cl((f-k.t0)/md),mv=dist>4&&u<1,x=L(a.x,b.x,u);
-  const c=STORY.cast[id],talk=(k.l.who==id)&&f<k.t1-.15,sz=(c.size||1);return{y:b.y||0,h:`<g transform="translate(${x.toFixed(1)} ${GY+(b.y||0)}) scale(${sz})">${person(c,mv?{...b,face:Math.sign(b.x-a.x),pose:b.pose=='hold'?'hold':'stand'}:b,f,mv,talk,i+1)}</g>`}}).sort((a,b)=>a.y-b.y).forEach(q=>o+=q.h);
+  const c=STORY.cast[id],talk=(k.l.who==id)&&f<k.t1-.15,sz=(c.size||1)*(b.scale||1);return{y:b.y||0,h:`<g transform="translate(${x.toFixed(1)} ${GY+(b.y||0)}) scale(${sz})">${person(c,mv?{...b,face:Math.sign(b.x-a.x),pose:b.pose=='hold'?'hold':'stand'}:b,f,mv,talk,i+1)}</g>`}}).sort((a,b)=>a.y-b.y).forEach(q=>o+=q.h);
  o+=ps.filter((_,i)=>!back[i]).join('')+'</g>';
  if(tm=='night')o+=R(0,0,W,H,'#101a4a',0,'opacity=".2"');
  if(tm=='rain')o+=Array.from({length:46},(_,i)=>{const y=((i*97+f*1500)%1500)-120,x=(i*61)%760-y*.12+80;return`<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-9 62" stroke="#e6f3fa" stroke-opacity=".5" stroke-width="3"/>`}).join('');
@@ -168,6 +195,13 @@ function frame(f){f=cl(f,0,DUR-.001);const k=TL.find(x=>f<x.t1)||TL[TL.length-1]
  const fd=s.fade?cl(1-(f-k.s0)/.35):0,end=cl((f-(DUR-.5))/.5);if(fd>0||end>0)o+=R(0,0,W,H,'#000',0,`opacity="${Math.max(fd,end).toFixed(2)}"`);
  const c=k.caps.find(c=>f<c[1]);if(c&&f<TL[TL.length-1].t1){const p=1+.12*Math.exp(-(f-c[0])*16),fs=c[2].length>19?48:58;o+=`<g transform="translate(360 ${STORY.captionY||1110}) scale(${p.toFixed(3)})">${T(0,0,fs,c[2],'#fff',`stroke="#0b0b0b" stroke-width="13" stroke-linejoin="round" paint-order="stroke"`)}</g>`}
  return o}
+const szOf=(id,p)=>(STORY.cast[id].size||1)*(p.scale||1);
+const half=(id,p)=>szOf(id,p)*(p.pose=='lie'?280:/^desk/.test(p.pose)?135:105);
+// words in a line that the picture should show: [word, what counts as shown]
+const SHOW=[[/\bpayong\b|\bumbrella\b/i,['umbrella','umbrella_closed']],[/\b(naka|na|maka|makaka)?tulog\b|\bnatutulog\b|\basleep\b|\bsleeping\b/i,['lie','desk_sleep']],[/\b(um|na|naka|uma)?upo\b/i,['sit','desk','desk_sleep']],[/\bnakahiga\b|\bhumiga\b/i,['lie']],[/\bbigas\b|\bsako\b/i,['sack']],[/\bpera\b|\bbayad\b/i,['money']],[/\bcellphone\b|\bphone\b/i,['phone']],[/\bsulat\b|\bliham\b/i,['letter']],[/\blibro\b/i,['book']],[/\bbulaklak\b/i,['flowers']],[/\bregalo\b/i,['gift']],[/\bsusi\b/i,['key']],[/\blaptop\b/i,['laptop']],[/\bcake\b/i,['cake']],[/\bbaon\b/i,['baon']],[/\bdiploma\b/i,['diploma']],[/\bkahon\b/i,['box']]];
+function look(){const o=[];TL.forEach(k=>{const seen=[];Object.values(k.st).forEach(p=>{seen.push(p.pose);if(p.hold)seen.push(p.hold.svg?'svg':p.hold.type||p.hold)});
+ (k.s.props||[]).forEach(p=>{if(k.li>=(p.from||0)&&k.li<=(p.to??99))seen.push(p.svg?'svg':p.type)});
+ SHOW.forEach(([re,w])=>{const m=k.l.say.match(re);if(m&&!w.some(x=>seen.includes(x))&&!(seen.includes('svg')&&PROP[w[0]]))o.push(`scene ${k.si+1} line ${k.li+1}: says "${m[0]}" but the picture has no ${w.join(' / ')}`)})});return o}
 function check(){const e=[];const has=(a,v,m)=>{if(v!==undefined&&!a.includes(v))e.push(`${m}: "${v}" is not one of ${a.join(', ')}`)};
  for(const id in STORY.cast)has(HAIR,STORY.cast[id].hair,`cast.${id}.hair`);
  STORY.scenes.forEach((s,i)=>{const n=`scene ${i+1}`;if(!s.bgSvg)has(Object.keys(BG),s.place||'(missing)',n+' place');has(Object.keys(SKY),s.time,n+' time');if(!s.lines?.length)e.push(n+': no lines');if(s.sign&&s.sign.length>20)e.push(n+': sign is over 20 characters');
@@ -175,12 +209,12 @@ function check(){const e=[];const has=(a,v,m)=>{if(v!==undefined&&!a.includes(v)
   const ids=(s.people||[]).map(p=>p.id);ids.forEach(d=>{if(!STORY.cast[d])e.push(`${n}: "${d}" is not in cast`)});
   s.lines.forEach((l,j)=>{const m=`${n} line ${j+1}`;if(!l.say)e.push(m+': say is empty');if(l.who&&!ids.includes(l.who))e.push(`${m}: speaker "${l.who}" is not in people`);for(const d in l.set||{})if(!ids.includes(d))e.push(`${m}: set "${d}" is not in people`);const[sh,w]=(l.cam||s.cam||'wide').split(':');has(['wide','medium','close'],sh,m+' cam');if(w&&!ids.includes(w))e.push(`${m}: cam target "${w}" is not in people`)})});
  if(e.length)return e;build();
- TL.forEach(k=>{const m=`scene ${k.si+1} line ${k.li+1}`,v=Object.entries(k.st);v.forEach(([id,p])=>{has(MOODS,p.mood,`${m} ${id} mood`);has(POSES,p.pose,`${m} ${id} pose`);if(p.hold){const h=typeof p.hold=='string'?p.hold:p.hold.type;if(!p.hold.svg)has(Object.keys(PROP),h,`${m} ${id} hold`)}if(p.x>-150&&p.x<870&&(p.x<105||p.x>615))e.push(`${m}: ${id} at x=${p.x} is cut by the edge (use 120-600, or -200/920 for off screen)`)});
-  v.forEach(([a,p],i)=>v.slice(i+1).forEach(([b,q])=>{const g=105*((STORY.cast[a].size||1)+(STORY.cast[b].size||1));if(Math.abs(p.x-q.x)<g&&Math.abs(p.x)<870&&p.x>-150)e.push(`${m}: ${a} and ${b} overlap (${Math.abs(p.x-q.x)} apart, need ${Math.ceil(g)})`)}))});
+ TL.forEach(k=>{const m=`scene ${k.si+1} line ${k.li+1}`,v=Object.entries(k.st);v.forEach(([id,p])=>{has(MOODS,p.mood,`${m} ${id} mood`);has(POSES,p.pose,`${m} ${id} pose`);if(p.hold){const h=typeof p.hold=='string'?p.hold:p.hold.type;if(!p.hold.svg)has(Object.keys(PROP),h,`${m} ${id} hold`)}if(p.x>-150&&p.x<870&&(p.pose=='lie'?Math.abs(p.x-360)>355-280*szOf(id,p):p.x<105||p.x>615))e.push(p.pose=='lie'?`${m}: ${id} lies across the picture and is cut by the edge (use x 360, or a smaller scale)`:`${m}: ${id} at x=${p.x} is cut by the edge (use 120-600, or -200/920 for off screen)`)});
+  v.forEach(([a,p],i)=>v.slice(i+1).forEach(([b,q])=>{const g=half(a,p)+half(b,q);if(Math.abs((p.y||0)-(q.y||0))<90*Math.min(p.scale||1,q.scale||1)&&Math.abs(p.x-q.x)<g&&Math.abs(p.x)<870&&p.x>-150)e.push(`${m}: ${a} and ${b} overlap (${Math.abs(p.x-q.x)} apart, need ${Math.ceil(g)})`)}))});
  return e}
 
 let errors;try{errors=check()}catch(e){errors=['The story data is malformed: '+e.message]}
 const ok=!errors.length&&DUR>0;
-return{errors,duration:ok?DUR:0,lines:ok?TL.map(k=>[k.t0,k.t1,k.l.say]):[],mids:ok?TL.map(k=>(k.t0+k.t1*2)/3):[],frame}}
-const EXAMPLE_STORY={"title": "Ang Baon ni Tatay", "cast": {"leo": {"hair": "side", "skin": "tan", "top": "#2f8f6b", "bottom": "#3a3f55"}, "tatay": {"hair": "short", "hairColor": "#8d8a86", "skin": "brown", "top": "#d98a2b", "outfit": "shirt", "bottom": "#4a3a30", "beard": true}, "mia": {"hair": "ponytail", "skin": "fair", "outfit": "dress", "top": "#d8607f"}}, "scenes": [{"place": "office", "sign": "JOB INTERVIEW", "people": [{"id": "leo", "x": 360, "mood": "shock"}], "lines": [{"say": "Late na ako sa unang interview ko!", "cam": "medium:leo"}]}, {"place": "house", "time": "rain", "people": [{"id": "leo", "x": 210, "mood": "worried", "face": 1}, {"id": "tatay", "x": 920, "mood": "neutral", "face": -1}], "lines": [{"say": "Kaninang umaga, ang lakas ng ulan."}, {"say": "Biglang lumabas si Tatay.", "set": {"tatay": {"x": 490}, "leo": {"mood": "neutral"}}}, {"say": "Anak, baunin mo ito.", "who": "tatay", "set": {"tatay": {"pose": "give", "hold": "baon", "mood": "happy"}}}, {"say": "Tay, nagmamadali po ako!", "who": "leo", "cam": "close:leo", "set": {"leo": {"mood": "angry"}}}]}, {"place": "jeepney", "sign": "SAKAYAN", "people": [{"id": "leo", "x": -200, "mood": "worried"}], "lines": [{"say": "Tumakbo ako papunta sa jeep.", "set": {"leo": {"x": 360}}}, {"say": "Naiwan ko pala ang wallet ko.", "cam": "medium:leo", "set": {"leo": {"pose": "cover", "mood": "shock"}}}]}, {"place": "street", "people": [{"id": "leo", "x": 200, "mood": "sad", "face": 1}, {"id": "mia", "x": 510, "mood": "laugh", "face": -1}], "props": [{"type": "money", "x": 360, "y": 760, "from": 1, "enter": "pop"}], "lines": [{"say": "Kuya, may nahulog sa bulsa mo.", "who": "mia", "set": {"mia": {"pose": "point"}}}, {"say": "Pera, at sulat ni Tatay.", "set": {"leo": {"mood": "shock"}, "mia": {"pose": "stand", "mood": "happy"}}}]}, {"place": "sala", "time": "night", "fade": true, "people": [{"id": "leo", "x": 220, "mood": "cry", "face": 1}, {"id": "tatay", "x": 500, "mood": "happy", "face": -1}], "props": [{"type": "heart", "x": 360, "y": 560, "from": 1, "enter": "pop"}], "lines": [{"say": "Tay, natanggap po ako!", "who": "leo"}, {"say": "Alam ko na iyan, anak.", "who": "tatay", "set": {"tatay": {"pose": "cheer", "mood": "laugh"}, "leo": {"mood": "happy", "pose": "pray"}}}]}]};
+return{errors,look:ok?look():[],duration:ok?DUR:0,lines:ok?TL.map(k=>[k.t0,k.t1,k.l.say]):[],mids:ok?TL.map(k=>(k.t0+k.t1*2)/3):[],frame}}
+const EXAMPLE_STORY={"title": "Ang Baon ni Tatay", "cast": {"leo": {"hair": "side", "skin": "tan", "top": "#2f8f6b", "bottom": "#3a3f55"}, "tatay": {"hair": "short", "hairColor": "#8d8a86", "skin": "brown", "top": "#d98a2b", "outfit": "shirt", "bottom": "#4a3a30", "beard": true}, "mia": {"hair": "ponytail", "skin": "fair", "outfit": "dress", "top": "#d8607f"}}, "scenes": [{"place": "office", "sign": "JOB INTERVIEW", "people": [{"id": "leo", "x": 360, "mood": "shock"}], "lines": [{"say": "Late na ako sa unang interview ko!", "cam": "medium:leo"}]}, {"place": "house", "time": "rain", "people": [{"id": "leo", "x": 210, "mood": "worried", "face": 1}, {"id": "tatay", "x": 920, "mood": "neutral", "face": -1}], "lines": [{"say": "Kaninang umaga, ang lakas ng ulan."}, {"say": "Biglang lumabas si Tatay.", "set": {"tatay": {"x": 490}, "leo": {"mood": "neutral"}}}, {"say": "Anak, baunin mo ito.", "who": "tatay", "set": {"tatay": {"pose": "give", "hold": "baon", "mood": "happy"}}}, {"say": "Tay, nagmamadali po ako!", "who": "leo", "cam": "close:leo", "set": {"leo": {"mood": "angry"}}}]}, {"place": "jeepney", "sign": "SAKAYAN", "people": [{"id": "leo", "x": -200, "mood": "worried"}], "lines": [{"say": "Tumakbo ako papunta sa jeep.", "set": {"leo": {"x": 360}}}, {"say": "Naiwan ko pala ang wallet ko.", "cam": "medium:leo", "set": {"leo": {"pose": "cover", "mood": "shock"}}}]}, {"place": "street", "people": [{"id": "leo", "x": 200, "mood": "sad", "face": 1}, {"id": "mia", "x": 510, "mood": "laugh", "face": -1}], "props": [{"type": "money", "x": 360, "y": 760, "from": 1, "enter": "pop"}], "lines": [{"say": "Kuya, may nahulog sa bulsa mo.", "who": "mia", "set": {"mia": {"pose": "point"}}}, {"say": "Pera, at sulat ni Tatay.", "set": {"leo": {"mood": "shock", "pose": "hold", "hold": "letter"}, "mia": {"pose": "stand", "mood": "happy"}}}]}, {"place": "sala", "time": "night", "fade": true, "people": [{"id": "leo", "x": 220, "mood": "cry", "face": 1}, {"id": "tatay", "x": 500, "mood": "happy", "face": -1}], "props": [{"type": "heart", "x": 360, "y": 560, "from": 1, "enter": "pop"}], "lines": [{"say": "Tay, natanggap po ako!", "who": "leo"}, {"say": "Alam ko na iyan, anak.", "who": "tatay", "set": {"tatay": {"pose": "cheer", "mood": "laugh"}, "leo": {"mood": "happy", "pose": "pray"}}}]}]};
 const SKILL_RULES=''; /* only used inside Claude */

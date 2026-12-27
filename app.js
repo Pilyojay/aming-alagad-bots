@@ -77,11 +77,14 @@ const need=()=>{if(!sample)throw{say:'The bots can write only when the app is op
 const parse=t=>JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
 const POST=()=>`"post": {"caption": "one or two short Taglish sentences that hook the viewer and invite a comment, no hashtags in it", "tags": "5 to 8 hashtags separated by spaces"}${S.rules?'\nThe owner\'s caption rules: '+S.rules:''}`;
 async function writeStory(ask,signal){need();
- const turns=[{role:'user',content:`You write short 2D story cartoons for TikTok, Reels and Shorts. Follow these rules.\n\n${SKILL_RULES}\n\nThe page can only read plain data, so reply with only the story.json object, on as few lines as you can, and nothing else. Leave out fields that keep their default. Add one more top-level field:\n${POST()}\n\nIf the topic is factual, use only facts you are sure of. You cannot look anything up.\nHere is a short example of the shape, much shorter than what you should write:\n${JSON.stringify(EXAMPLE_STORY)}\n\n${ask}`}];
- for(let go=0;;go++){
-  const r=await sample(turns,{signal,cache:false,onText:({text})=>{const n=(text.match(/"say"/g)||[]).length;stage('write',go?'Fixing the scenes':n?`Writing the story, line ${n}`:'Thinking of a story',Math.min(.95,n/28))}});
-  let story,errs;try{story=parse(r.text);if(!story.cast||!story.scenes?.length)throw 0;errs=storyEngine(story).errors}catch{errs=['The reply was not one complete JSON object. Send the whole story again, shorter if needed.']}
-  if(!errs.length){const post=story.post||{};delete story.post;return{story,post}}
+ const turns=[{role:'user',content:`You write short 2D story cartoons for TikTok, Reels and Shorts. Follow these rules.\n\n${SKILL_RULES}\n\nThe page can only read plain data, so reply with only the story.json object, on as few lines as you can, and nothing else. First decide, for every line, what the viewer must see: the object and its real size, the body position and the place. Leave out fields that keep their default. Add one more top-level field:\n${POST()}\n\nIf the topic is factual, use only facts you are sure of. You cannot look anything up.\nHere is a short example of the shape, much shorter than what you should write:\n${JSON.stringify(EXAMPLE_STORY)}\n\n${ask}`}];
+ let good=null;for(let go=0;;go++){
+  const r=await sample(turns,{signal,cache:false,onText:({text})=>{const n=(text.match(/"say"/g)||[]).length;stage('write',good?'Matching the pictures to the words':go?'Fixing the scenes':n?`Writing the story, line ${n}`:'Thinking of a story',Math.min(.95,n/28))}});
+  let story,errs,look=[];try{story=parse(r.text);if(!story.cast||!story.scenes?.length)throw 0;({errors:errs,look}=storyEngine(story))}catch{errs=['The reply was not one complete JSON object. Send the whole story again, shorter if needed.']}
+  const done=s=>{const post=s.post||{};delete s.post;return{story:s,post}};
+  if(!errs.length&&(good||go==2||!look.length))return done(story);
+  if(go==2&&good)return done(good);
+  if(!errs.length){good=story;turns.push({role:'assistant',content:r.text},{role:'user',content:'Every scene works, but these lines name something the picture does not show. Show each one, unless the line only mentions it. Change nothing else, and send the whole JSON only:\n- '+look.slice(0,20).join('\n- ')});continue}
   if(go==2)throw{say:'The story came back with scenes that do not work. Press Generate to try again.'};
   turns.push({role:'assistant',content:r.text},{role:'user',content:'The checker found these mistakes. Fix them and send the whole corrected JSON only:\n- '+errs.slice(0,40).join('\n- ')})}}
 
