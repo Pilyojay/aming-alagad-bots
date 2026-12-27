@@ -11,6 +11,8 @@ if(!window.claude){
  const have={
   db:{doc:p=>({set:async d=>{await tx('docs',s=>s.put(d,p));docs.set(p,d);fire()},delete:async()=>{await tx('docs',s=>s.delete(p));docs.delete(p);fire()},onSnapshot:f=>listen(()=>f(snap(p)))}),collection:c=>({onSnapshot:f=>listen(()=>f({docs:[...docs.keys()].filter(k=>k.startsWith(c+'/')).map(snap)}))})},
   assets:{upload:async b=>{const id=crypto.randomUUID();await tx('files',s=>s.put(b,id));files.set(id,b);return{id}},delete:async id=>{await tx('files',s=>s.delete(id));files.delete(id)}},
-  downloads:{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}};
+  downloads:{save:async({filename,data})=>{ // phones: the share sheet offers Save Video, which a plain download does not
+   const f=new File([data],filename,{type:data.type||'video/mp4'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name=='AbortError')throw{code:'declined'}}
+   const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}}};
  window.claude={use:async n=>await ready?have[n]||null:null};
 }
