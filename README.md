@@ -10,7 +10,7 @@ A video bots app with a pixel-art office. Type a story topic and the bots write 
 | `app.js` | The bots, panels, workflow, schedule, voice and filming |
 | `office.js` | The isometric office and the walking robots |
 | `engine.js` | The cartoon engine and story rules, made from the pinoy-story-animation skill |
-| `stage3d.js` | The 3D look, loaded only when a video uses it. Built from the `3d` folder, which has its own README |
+| `stage3d.js` | The 3D look, switched off at the moment (`WITH3D` in `app.js`). Built from the `3d` folder, which has its own README |
 | `muxer.js` | mp4-muxer 5.2.2 (MIT), writes the MP4 file |
 | `standalone.js` | Saves to the browser when the page runs outside Claude |
 | `build_engine.py` | Rebuilds `engine.js` from a copy of github.com/Pilyojay/pinoy-story-animation. The usage is at the top of the file |
