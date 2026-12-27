@@ -51,7 +51,21 @@ async function codec(bitrate){const base={width:720,height:1280,bitrate,framerat
  for(const[c,m]of[['avc1.640028','avc'],['avc1.4d0028','avc'],['avc1.42e028','avc'],['vp09.00.31.08','vp9']]){const conf={...base,codec:c,...(m=='avc'?{avc:{format:'avc'}}:{})};try{if((await VideoEncoder.isConfigSupported(conf)).supported)return{conf,m}}catch{}}return null}
 const RATE=48000,decode=async blob=>new OfflineAudioContext(1,1,RATE).decodeAudioData(await blob.arrayBuffer());
 async function audioCodec(){if(!('AudioEncoder'in self))return null;for(const[codec,m]of[['mp4a.40.2','aac'],['opus','opus']]){const conf={codec,sampleRate:RATE,numberOfChannels:1,bitrate:128000};try{if((await AudioEncoder.isConfigSupported(conf)).supported)return{conf,m}}catch{}}return null}
-async function addSound(mux,buf,pick,secs){let bad=null;const enc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:x=>bad=x});enc.configure(pick.conf);
+/* iPhone hands over the AAC setup wrapped in a whole MPEG-4 descriptor. Players need only the setup inside it (tag 5). */
+function aacSetup(d){let b=ArrayBuffer.isView(d)?new Uint8Array(d.buffer,d.byteOffset,d.byteLength):new Uint8Array(d),p=0,end=b.length;
+ while(p<end&&(b[p]==3||b[p]==4)){const t=b[p++];while(b[p++]&128);if(t==4)p+=13;else{const f=b[p+2];p+=3;if(f&128)p+=2;if(f&64)p+=1+b[p];if(f&32)p+=2}}
+ if(!p)return b.slice();if(b[p]!=5)return null;let n=0,c;p++;do{c=b[p++];n=n<<7|c&127}while(c&128);return n&&p+n<=end?b.slice(p,p+n):null}
+/* videos filmed on an iPhone before that was handled: take the wrapping out of the finished file, without filming again */
+function mendSound(u){const v=new DataView(u.buffer,u.byteOffset,u.byteLength),name=p=>String.fromCharCode(...u.subarray(p+4,p+8)),kids=(a,z,want)=>{for(let p=a;p+8<=z;){const n=v.getUint32(p);if(n<8||p+n>z)return -1;if(name(p)==want)return p;p+=n}return -1};
+ const moov=kids(0,u.length,'moov');if(moov<0)return null;const mz=moov+v.getUint32(moov);
+ for(let t=moov+8;t<mz;t+=v.getUint32(t)){if(v.getUint32(t)<8)return null;if(name(t)!='trak')continue;const path=[moov,t];let p=t,ok=true;
+  for(const[w,skip]of[['mdia',8],['minf',8],['stbl',8],['stsd',8],['mp4a',16],['esds',36]]){p=kids(p+skip,p+v.getUint32(p),w);if(p<0){ok=false;break}path.push(p)}
+  if(!ok)continue;const size=v.getUint32(p),five=p+12+5+3+5+13;if(u[p+12]!=3||u[five]!=5)return null;const at=five+5,n=u[five+4],old=u.subarray(at,at+n);if(old[0]!=3&&old[0]!=4)return null;const s=aacSetup(old);if(!s)return null;const cut=n-s.length;if(cut<8)return null;
+  const o=new Uint8Array(u.length),w=new DataView(o.buffer);o.set(u.subarray(0,at));o.set(s,at);o.set(u.subarray(at+n,mz),at+s.length);
+  w.setUint32(mz-cut,cut);o.set([102,114,101,101],mz-cut+4);o.set(u.subarray(mz),mz);
+  for(const b of path)w.setUint32(b,v.getUint32(b)-cut);o[p+12+4]-=cut;o[p+12+5+3+4]-=cut;o[five+4]=s.length;return o}
+ return null}
+async function addSound(mux,buf,pick,secs){let bad=null;const enc=new AudioEncoder({output:(c,m)=>{const g=m?.decoderConfig;if(g?.description&&pick.m=='aac'){const{description,...rest}=g,s=aacSetup(description);m={...m,decoderConfig:s?{...rest,description:s}:rest}}mux.addAudioChunk(c,m)},error:x=>bad=x});enc.configure(pick.conf);
  const n=Math.round(secs*RATE),mix=new Float32Array(n);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<Math.min(n,d.length);i++)mix[i]+=d[i]/buf.numberOfChannels}
  for(let i=0;i<n;i+=RATE/10){const d=mix.slice(i,i+RATE/10),a=new AudioData({format:'f32-planar',sampleRate:RATE,numberOfFrames:d.length,numberOfChannels:1,timestamp:Math.round(i*1e6/RATE),data:d});enc.encode(a);a.close()}
  await enc.flush();enc.close();if(bad)throw bad}
@@ -103,7 +117,7 @@ async function filmInto(id,signal){const v=V.get(id),e=storyEngine(JSON.parse(v.
  const voice=v.sound?await getVoice(v).catch(()=>null):null;if(v.sound&&!voice)throw{say:'The voice file is missing. Add it again in the Film Bot panel.'};
  const f=await filmStory(e,signal,k=>stage('film',`Filming${voice?' with voice':''}, ${Math.round(k*100)}%`,k),voice);local_files.set(id,f.blob);
  stage('keep','Putting the video away',1);const old=[v.file,v.thumb],file=await keep(f.blob),thumb=await keep(f.thumb);const n=V.get(id);if(!n)return;
- await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from,vp9:!f.h264,slot:n.slot||nextSlot()});
+ await save({...n,file,thumb,ext:'.mp4',secs:Math.round(e.duration),stale:n.story!=from,vp9:!f.h264,sndok:true,slot:n.slot||nextSlot()});
  log('film',`Filmed "${n.title}", ${Math.round(e.duration)} seconds.`);if(!n.slot&&V.get(id).slot)log('schedule',`"${n.title}" goes out ${when(V.get(id).slot)}.`);
  if(assets)old.filter(Boolean).forEach(o=>assets.delete(o).catch(()=>{}));if(!f.h264)toast('Made with VP9. TikTok may refuse it, so use Chrome on a computer.')}
 $('gen').onclick=()=>{const topic=$('topic').value.trim();if(!topic){toast('Type a story topic first.');$('topic').focus();return}
@@ -167,7 +181,13 @@ $('lines').onchange=e=>{const[i,j]=e.target.dataset.l.split('.'),v=V.get(cur),s=
 $('play').onclick=async()=>{if(job)return;if(playing)return setPlay(false);const v=V.get(cur);let b=null;if(v?.sound)try{b=await getVoice(v)}catch{}setPlay(true,b)};$('seek').oninput=()=>{if(job||!eng)return;setPlay(false);pos=$('seek').value/1000*eng.duration;draw()};
 const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch{toast('Copying was blocked. Select the text and copy it.')}};
 $('copyskill').onclick=()=>copy(`Use my pinoy-story-animation skill to make a ${$('secs').value} second story video${$('mood').value?', '+$('mood').value.toLowerCase():''}.\nTopic: ${$('topic').value.trim()||V.get(cur)?.topic||'[your topic]'}\nAdd a Tagalog voice from my ElevenLabs connector and match the lines to it.\nThen write a Taglish caption and hashtags for it.${S.rules?'\nCaption rules: '+S.rules:''}`,'Copied. Paste it into a Claude chat.');
-async function getFile(v){if(local_files.has(v.id))return local_files.get(v.id);const r=await fetch(fileURL(v.file));if(!r.ok)throw 0;return r.blob()}
+/* a video filmed on an iPhone before the sound setup was handled is mended once, the first time it is opened */
+const silent=v=>!!(v.sound&&v.story&&v.file&&!v.sndok&&!local_files.has(v.id)),mending=new Map();
+function mended(v){if(!mending.has(v.id))mending.set(v.id,(async()=>{const old=v.file,r=await fetch(fileURL(old));if(!r.ok)throw 0;const b=mendSound(new Uint8Array(await r.arrayBuffer()));let file=old;
+ if(b){const blob=new Blob([b],{type:'video/mp4'});local_files.set(v.id,blob);file=await keep(blob);if(!file)return v}
+ const n=V.get(v.id);if(n?.file!=old){if(b)assets.delete(file).catch(()=>{});return n||v}
+ await save({...n,file,sndok:true});if(b){/* the old file stays, because a failed save is not reported here */log('film',`Repaired the sound of "${n.title}".`)}return V.get(v.id)})().finally(()=>mending.delete(v.id)));return mending.get(v.id)}
+async function getFile(v){if(silent(v))try{v=await mended(v)}catch(e){if(!local_files.has(v.id))throw e}if(local_files.has(v.id))return local_files.get(v.id);const r=await fetch(fileURL(v.file));if(!r.ok)throw 0;return r.blob()}
 const NOSAVE={declined:'',host_unavailable:'This app cannot save files. Open claude.ai in Safari or Chrome, open the bots app there, and save it again.',rate_limited:'A save is already waiting for your answer. Finish that one, then try again.',too_large:'This video is too big to save from here. Open the app on a computer.'};
 async function download(v){if(!downloads)return toast('This view cannot save files. Open claude.ai in Safari or Chrome, open the bots app there, and save it again.');
  let data=seen?.id==v.id?seen.blob:null;if(!data)try{if(!local_files.has(v.id))toast('Getting the video');data=await getFile(v)}catch{return toast('The video could not be loaded. Check your connection, then try again.')}
@@ -177,7 +197,8 @@ let seen=null;
 async function watch(v){const el=$('wv');closeSeen();$('wt').textContent=v.title;$('wd').dataset.id=v.id;$('wmsg').textContent=v.story&&!v.sound?'This video has no voice yet. Press Edit to add one.':v.stale?'The story changed after this was filmed. Press Edit to film it again.':'';$('wmsg').hidden=!$('wmsg').textContent;
  const me=seen={id:v.id,blob:null,url:null};el.poster=v.thumb?fileURL(v.thumb):'';let failed=false;const own=()=>{if(seen!=me||!failed||!me.blob||me.url)return;el.src=me.url=URL.createObjectURL(me.blob)};
  el.onerror=()=>{if(me.url){$('wmsg').textContent='This phone or browser cannot play the video here. You can still save it.';$('wmsg').hidden=false}else{failed=true;own()}};
- el.src=fileURL(v.file);$('wd').showModal();try{me.blob=await getFile(v);own()}catch{}}
+ $('wd').showModal();if(silent(v)){const was=$('wmsg').textContent;$('wmsg').textContent='Getting the sound ready. The first time takes a moment.';$('wmsg').hidden=false;try{v=await mended(v)}catch{failed=local_files.has(v.id)}if(seen!=me)return;$('wmsg').textContent=was;$('wmsg').hidden=!was}
+ if(!failed)el.src=fileURL(v.file);try{me.blob=await getFile(v);own()}catch{}}
 function closeSeen(){const el=$('wv');el.onerror=null;el.pause();el.removeAttribute('src');el.load();if(seen?.url)URL.revokeObjectURL(seen.url);seen=null}
 $('wd').addEventListener('close',()=>{closeSeen();if($('toast').parentNode==$('wd'))document.body.append($('toast'))});$('wx').onclick=()=>$('wd').close();$('wd').addEventListener('mousedown',e=>{if(e.target==$('wd'))$('wd').close()});
 $('wsave').onclick=()=>{const v=V.get($('wd').dataset.id);if(v)download(v)};$('wedit').onclick=()=>{const v=V.get($('wd').dataset.id);$('wd').close();if(v)ACT.open(v)};
