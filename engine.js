@@ -2,7 +2,7 @@
    storyEngine(story) returns {errors, look, dress, hidden(), duration, lines, mids, list, frame(seconds), view(seconds)}; frame gives SVG markup, 720 by 1280.
    look lists words, such as payong or tulog, that a line says but the picture does not show. dress lists clothes that do not fit
    the person, place or occasion. hidden() draws every line off screen and lists faces that are cut off or covered. */
-function storyEngine(STORY){STORY=JSON.parse(JSON.stringify(STORY));
+function storyEngine(STORY){STORY=JSON.parse(JSON.stringify(STORY));if(!(STORY.cast||{})[STORY.teller])delete STORY.teller; // an unknown teller only means the narrator is nobody in the story
 /* base.js: numbers, colours and the small drawing helpers every other part uses */
 const INK='#1c1210',W=720,H=1280,GY=1010;
 const L=(a,b,k)=>a+(b-a)*k,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ez=k=>{k=cl(k);return k*k*(3-2*k)};
@@ -628,7 +628,9 @@ function sleeveOf(g,B,Sh,El,Hd,k){const u=g.up,f=g.full,over=g.over,col=f&&u!='b
 /* ---------- the whole person ---------- */
 const zzz=(x,y,t)=>rep(3,i=>{const q=(t*.4+i/3)%1;return `<text x="${(x+q*46).toFixed(1)}" y="${(y-q*120).toFixed(1)}" font-family="Arial,sans-serif" font-weight="700" font-size="${(26+q*30).toFixed(1)}" fill="#fff" stroke="${INK}" stroke-width="7" paint-order="stroke" opacity="${Math.min(1,4*(1-q),6*q).toFixed(2)}">Z</text>`});
 function handAt(c,r,k){const n=k<0?'a':'b',B=bodyOf(c),a=r.lean*Math.PI/180,x=r['h'+n+'x'],y=r['h'+n+'y']-B.hip;return[r.hx+x*Math.cos(a)-y*Math.sin(a),r.hip+x*Math.sin(a)+y*Math.cos(a)]}
+// the chair and the school desk, drawn under or around whoever uses them and left standing when they get up
 const emptyChair=()=>thin(R(-80,-306,160,30,'#a7774a',8)+R(-74,-262,148,24,'#a7774a',8)+R(-78,-292,14,180,'#8a5a34')+R(64,-292,14,180,'#8a5a34')+R(-76,-106,14,106,'#7a5233')+R(62,-106,14,106,'#7a5233')+R(-88,SEAT+2,176,20,'#8a5a34',6));
+const emptyDesk=()=>thin(R(-116,-180,15,180,'#7a5233')+R(101,-180,15,180,'#7a5233')+R(-106,-180,212,70,'#b98a58')+R(-134,-200,268,24,'#d3a56c',6)+ln('M-90 -146H90','#9a7040',4));
 function person(c,s,r,g,t,m){
  const B=bodyOf(c),d=facing(s),D=d||1,back=s.face=='back',skin=SKIN[c.skin]||c.skin||SKIN.tan,old=ageOf(c)=='elder',hc=c.hairColor||(old?'#b9b6b2':'#241813');
  const q=s.pose||'stand',drop=r.hip-B.hip,lie=q=='lie',desk=r.desk>.5,nap=q=='desk_sleep'||q=='slump',mood=nap?'sleepy':s.mood||'neutral',asleep=q=='desk_sleep'||(lie&&mood=='sleepy');
@@ -664,7 +666,7 @@ function person(c,s,r,g,t,m){
  if(r.wheel>.5&&!lie){const a=(m.v??1)*7*Math.sin(t*1.7),w=G(`translate(0 ${WHEEL+8}) rotate(${q=='drive'?n1(a):0})`,E(0,0,92,58,'none',`stroke="${INK}" stroke-width="22"`)+E(0,0,92,58,'none','stroke="#5b4636" stroke-width="13"')+ln('M-82 0H82M0 4V52',INK,17)+ln('M-82 0H82M0 4V52','#5b4636',9)+E(0,4,25,18,'#c8d0d8',SK3));
   return o+up(pack+bodyS+(nap?'':hd))+w+up(A+(nap?onHead(rear)+hd:''))}
  if(lie){const k=d<0?-1:1;return G(`translate(${k*280*r.rot} ${-92*r.rot}) rotate(${-90*k*r.rot})`,(low?'':legs)+up(pack+bodyS+A+hd))+(asleep?zzz(-k*150,-230,t):'')}
- if(desk){const top=thin(R(-116,-180,15,180,'#7a5233')+R(101,-180,15,180,'#7a5233')+R(-106,-180,212,70,'#b98a58')+R(-134,-200,268,24,'#d3a56c',6)+ln('M-90 -146H90','#9a7040',4)),
+ if(desk){const top=emptyDesk(),
   item=h&&h.lies?G(`translate(${(nap?-1:1)*D*92} -198) scale(${(h.scale||.9)*real})`,prop(h)):q=='write'?thin(R(-46,-204,92,8,'#fff',2)):'';
   return o+up(pack+bodyS+(nap?'':hd))+legs+top+up(held+A+(nap?onHead(rear)+hd:''))+item+(asleep?zzz(D*60,-420,t):'')}
  return o+(low?up(pack+bodyS)+legs+(g.full||['skirt','longskirt'].includes(g.low)?up(lapCloth(g,B,r,d)):'')+up(hd+(s.attable&&['sit','drink'].includes(q)?A+held:held+A)):legs+up((back?'':pack)+behind+bodyS+hd+held+A+(back?pack:'')))}
@@ -799,7 +801,7 @@ function autoCam(l,li,st,prev,last,s){if(li==0||Object.values(st).some(p=>p.thou
  if(c==last&&c!='wide')c=on.length==2?`two:${on[0]},${on[1]}`:'wide';return c}
 const k0Give=(l,id)=>l.give&&l.give.from==id;
 /* the table people sit at: always in a cafe, elsewhere with "table":true on the scene; "table":false takes it away */
-const mealOf=k=>k.s._table?Object.keys(k.st).filter(id=>k.st[id].attable&&seen(k.st[id])&&(k.s.place=='restaurant'||TL.some(x=>x.si==k.si&&(x.st[id]||{}).pose=='eat'))):[];
+const mealOf=k=>{const L=TL.filter(x=>x.si==k.si),o={};if(k.s._table)for(const x of L)if(x.li<=k.li)for(const id in x.st){const p=x.st[id];if(!o[id]&&p.attable&&seen(p)&&(k.s.place=='restaurant'||L.some(y=>(y.st[id]||{}).pose=='eat')))o[id]=p.x}return Object.values(o)};
 function tableAt(s,seats){if(!(s.table??(/^(cafe|restaurant)$/.test(s.place)&&!s.bgSvg))||!seats.length)return null;const v=seats.sort((a,b)=>a.x-b.x);let best=null;
  for(let i=1;i<v.length;i++){const g=v[i].x-v[i-1].x;if(g<=420&&(!best||g<best.g))best={g,x:(v[i].x+v[i-1].x)/2}}
  return{x:best?best.x:cl(v[0].x+v[0].d*150,110,610),round:s.place=='cafe'}}
@@ -826,10 +828,12 @@ function build(){STORY.scenes.forEach(s=>{if(s.place!='park'||s.bgSvg||(s.props|
     if(p.hold&&hold0(p).type=='cup')cups[id]=p.seated?p.hold:null;else if(!p.seated||k0Give(l,id))cups[id]=null}
    TL.push({s,si,li,left:Object.keys(cups).filter(id=>cups[id]&&!st[id].hold).map(id=>({id,cup:cups[id]})),t0:t,t1:t+d,l,caps,prev,st:copy(st),cam,pass});t+=d});
   s._end=copy(st);s._cups=cups;s._table=tableAt(s,seats);
+  const old=STORY.scenes[si-1];if(!s._table&&s.table!==false&&!s.bgSvg&&old&&old._table&&old.place==s.place&&!s.fade&&!s.trans)s._table=old._table;
   TL.filter(x=>x.si==si).forEach(x=>{x.s0=t0;x.s1=t;if(s._table)for(const q of[x.st,x.prev])for(const id in q)q[id].attable=q[id].seated=='chair'&&Math.abs(q[id].x-s._table.x)<230})});
- let left=[];STORY.scenes.forEach((s,si)=>{const L=TL.filter(k=>k.si==si),o=STORY.scenes[si-1],all=o&&o.place==s.place&&!s.fade&&!s.trans&&!s.bgSvg&&(o.time||'day')==(s.time||'day')?left:[];
-  L.forEach(k=>{for(const id in k.st){const p=k.st[id];if(p.seated=='chair'&&p.seat!==false&&seen(p)&&!all.some(c=>Math.abs(c.x-p.x)<90&&Math.abs(c.y-(p.y||0))<60))all.push({x:p.x,y:p.y||0,sz:szOf(id,p)})}});
-  left=all.slice();L.forEach(k=>k.chairs=left)});
+ // chairs and desks: there before anyone sits down, and still there when they get up, also in the next scene at the same place
+ let left=[];STORY.scenes.forEach((s,si)=>{const L=TL.filter(k=>k.si==si),o=STORY.scenes[si-1],all=o&&o.place==s.place&&!s.fade&&!s.trans&&!s.bgSvg&&!o.bgSvg&&(o.time||'day')==(s.time||'day')?left.slice():[];
+  L.forEach(k=>{for(const id in k.st){const p=k.st[id];if(['chair','desk'].includes(p.seated)&&p.seat!==false&&seen(p)&&!all.some(c=>Math.abs(c.x-p.x)<90&&Math.abs(c.y-(p.y||0))<60))all.push({x:p.x,y:p.y||0,sz:szOf(id,p),desk:p.seated=='desk'})}});
+  left=all;L.forEach(k=>k.chairs=all)});
  TL.forEach((k,i)=>k.next=TL[i+1]);DUR=t+(STORY.tail??.6)}
 
 /* ---------- camera ---------- wide, medium:id, close:id, two:a,b, item:type */
@@ -860,7 +864,7 @@ function actor(k,id,i,f){const c=STORY.cast[id],a=k.prev[id]||k.st[id],b={...k.s
  const talk=k.l.who==id&&f<(k.l.spoken?k.t0+k.l.spoken:k.t1-.15),m={seed:i*1.7+1,talk,walk:0,v:V,s:a.pose!=b.pose&&k.li>0||k.li==0?f-k.t0-md:9},P0=k.pass;let passing=false;
  if(P0&&(P0.from==id||P0.to==id)){if(f>=P0.ta&&f<P0.tb)passing=true;if(f>=P0.tb)b.hold=P0.to==id?P0.item:null;else if(P0.to==id)b.hold=null}
  let s=b,r;
- if(mv){const near=Math.abs(b.x-a.x)<110&&(k.l.set?.[id]||{}).face,dir=near||Math.sign(b.x-a.x),v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,seated:false,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
+ if(mv){const go=Math.sign(b.x-a.x),near=Math.abs(b.x-a.x)<110&&(k.l.set?.[id]||{}).face,dir=near||go,v=Math.hypot(b.x-a.x,((b.y||0)-(a.y||0))*1.3)/md/sz;s={...b,seated:false,face:dir,pose:['hold','carry'].includes(b.pose)?b.pose:'stand'};m.run=v*sz>430;m.walk=Math.min(1,(f-k.t0)/.14,(k.t0+md-f)/.14);m.w=v*Math.PI/(m.run?140:92)*(near&&near==-go?-1:1);if(m.walk<=0)m.walk=.001;r=rig(c,s,f,m)}
  else{r=rig(c,b,f,m);const same=a.pose==b.pose&&a.mood==b.mood&&a.face==b.face&&JSON.stringify(a.hold)==JSON.stringify(b.hold),t0=k.t0+md,w=(f-t0)/.34;
   if(!same&&w<1&&k.li+md>0){const from=rig(c,md?{...b,seated:false,pose:'stand',mood:b.mood}:a,f,{...m,talk:false}),e=ez(w);r=mixRig(from,r,e+Math.sin(e*Math.PI)*.06)}
   if(a.mood!=b.mood&&k.li>0)m.u=f-k.t0}
@@ -881,7 +885,9 @@ let VIEW=null,SIGN='',THINK='',PAS=null;function frame(f){SIGN=THINK='';PAS=null
   return`<g transform="translate(${p.x} ${n1((p.y||GY+20)+dy)}) scale(${sc.toFixed(3)})">${prop(p)}</g>`};
  const cast=Object.keys(k.st).map((id,i)=>actor(k,id,i,f)).filter(a=>a.x>-420&&a.x<1140&&!a.s.hidden);
  // a door: the way out behind everyone, its leaf in front of whoever stands in it. "open" is the line on which it opens, or true
- const spare=(k.chairs||[]).filter(c=>!cast.some(a=>a.r.seat>.5&&Math.abs(a.x-c.x)<90&&Math.abs(a.depth-c.y)<60)).map(c=>({depth:c.y-1,back:'',svg:()=>G(`translate(${n1(c.x)} ${n1(GY+c.y)}) scale(${c.sz})`,emptyChair())}));const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=[...doors.map(leaf),...spare,...live.filter(p=>p.type=='bench').map(p=>({depth:Math.min(-1,(p.y||GY+20)-GY-40),back:'',svg:()=>draw(p)}))];if(s._table){const q=s._table;D.push({depth:18,back:'',svg:()=>G(`translate(${n1(q.x)} ${GY+24})`,diningTable(q.round))+mealOf(k).map(id=>{const x=k.st[id].x,e=q.round?66:88;return G(`translate(${n1(cl(x+(Math.sign(q.x-x)||1)*70,q.x-e,q.x+e))} ${GY-196}) scale(.92)`,prop({type:'meal'}))}).join('')+k.left.map(c=>{const p=k.st[c.id];return G(`translate(${n1(p.x+(Math.sign(q.x-p.x)||1)*62)} ${GY-196}) scale(.9)`,prop(hold0({hold:c.cup})))}).join('')})}
+ const used=c=>cast.some(a=>a.r.seat>.5&&Math.abs(a.x-c.x)<90&&Math.abs(a.depth-c.y)<60),bare=(c,dy,x)=>({depth:c.y+dy,back:'',svg:()=>G(`translate(${n1(c.x)} ${n1(GY+c.y)}) scale(${c.sz})`,x())}),
+  spare=(k.chairs||[]).filter(c=>!used(c)).flatMap(c=>c.desk?[bare(c,-1,emptyChair),bare(c,1,emptyDesk)]:[bare(c,-1,emptyChair)]);
+ const doors=live.filter(p=>p.type=='door'),leaf=p=>{const o=p.open===true?1:typeof p.open=='number'&&k.li>=p.open?ez((f-TL.find(x=>x.si==k.si&&x.li==p.open).t0)/.5):0,sc=p.scale||.85,at=x=>G(`translate(${p.x} ${p.y||866}) scale(${sc})`,x),q={time:tm,...p};return{depth:(p.y||866)-GY+34,back:at(doorway(q)),svg:()=>at(doorLeaf(q,o))}},D=[...doors.map(leaf),...spare,...live.filter(p=>p.type=='bench').map(p=>({depth:Math.min(-1,(p.y||GY+20)-GY-40),back:'',svg:()=>draw(p)}))];if(s._table){const q=s._table;D.push({depth:18,back:'',svg:()=>G(`translate(${n1(q.x)} ${GY+24})`,diningTable(q.round))+mealOf(k).map(x=>{const e=q.round?66:88;return G(`translate(${n1(cl(x+(Math.sign(q.x-x)||1)*70,q.x-e,q.x+e))} ${GY-196}) scale(.92)`,prop({type:'meal'}))}).join('')+k.left.map(c=>{const p=k.st[c.id];return G(`translate(${n1(p.x+(Math.sign(q.x-p.x)||1)*62)} ${GY-196}) scale(.9)`,prop(hold0({hold:c.cup})))}).join('')})}
  let fg=D.map(d=>d.back).join('')+live.filter(p=>p.behind&&!/^(door|bench)$/.test(p.type)).map(draw).join('')+[...cast,...D].sort((a,b)=>a.depth-b.depth).map(a=>a.svg()).join('')+live.filter(p=>!p.behind&&!/^(door|bench)$/.test(p.type)).map(draw).join('');
  if(k.pass&&f>=k.pass.ta&&f<k.pass.tb){const w=a=>{const h=handAt(a.c,a.r,facing(a.s)||1);return[a.x+h[0]*a.sz,a.y+h[1]*a.sz]},A=cast.find(a=>a.id==k.pass.from),Z=cast.find(a=>a.id==k.pass.to),h=hold0({hold:k.pass.item});
   if(A&&Z){const u=ez((f-k.pass.ta)/(k.pass.tb-k.pass.ta)),p=along(w(A),w(Z),u);PAS={x:p[0],y:p[1]+6-14*Math.sin(u*Math.PI),k:(h.scale||.9)*(A.s.scale||1),svg:prop(h)};fg+=G(`translate(${n1(p[0])} ${n1(PAS.y)}) scale(${PAS.k})`,PAS.svg)}}
@@ -970,6 +976,7 @@ function dress(){const o=[],C0=STORY.cast,looks={};
 const wardrobe=()=>STORY.scenes.map((s,i)=>`${i+1} ${s.place||'drawn place'}${s.time?', '+s.time:''}${s.event?', '+s.event:''}: `+((s.people||[]).map(p=>{const g=outfitOf(STORY.cast[p.id],p,STORY);return`${p.id} = ${g.is||wearName(p._wear.wear)} (${p._wear.why})`}).join('; ')||'nobody'));
 function check(){const e=[],has=(a,v,m)=>{if(v!==undefined&&v!==null&&!a.includes(v))e.push(`${m}: "${v}" is not one of ${a.join(', ')}`)},wearOk=(w,m)=>{const x=wearName(w);if(typeof w=='object'&&!w.outfit)return;if(w)has([...Object.keys(WEAR),...Object.keys(OLD),'uniform'],x,m)},thoughtOk=(p,m)=>{for(const f of['thought','pocket']){const h=p[f];if(!h||h.svg)continue;const t=h.type||h;if(f=='thought'&&t[0]=='@'){if(!STORY.cast[t.slice(1)])e.push(`${m} thought: "${t.slice(1)}" is not in cast`)}else has(Object.keys(PROP),t,`${m} ${f}`)}};
  for(const id in STORY.cast){const c=STORY.cast[id],n='cast.'+id;c.id=id;has(HAIR,c.hair,n+'.hair');has(Object.keys(BODY),c.age,n+'.age');has(Object.keys(JOB),c.job,n+'.job');has(['m','f'],c.sex,n+'.sex');has(['slim','big','strong'],c.build,n+'.build');if(c.outfit)wearOk(c.outfit,n+'.outfit');for(const k in c.outfits||{})wearOk(c.outfits[k],`${n}.outfits.${k}`)}
+ if(STORY.teller&&!STORY.cast[STORY.teller])e.push(`teller "${STORY.teller}" is not in cast`);
  STORY.scenes.forEach((s,i)=>{const n=`scene ${i+1}`;if(!s.bgSvg)has(Object.keys(BG),s.place||'(missing)',n+' place');has(Object.keys(SKY),s.time,n+' time');has(Object.keys(EVENT),s.event,n+' event');has(['cut','fade','wipe','iris'],s.trans,n+' trans');if(s.decor)has(Object.keys(DECOR),s.decor,n+' decor');if(!s.lines?.length)e.push(n+': no lines');if(s.sign&&s.sign.length>20)e.push(n+': sign is over 20 characters');
   (s.props||[]).forEach(p=>{if(!p.svg)has(Object.keys(PROP),p.type,n+' prop');if(typeof p.x!='number')e.push(n+' prop needs x')});
   const ids=(s.people||[]).map(p=>p.id);(s.people||[]).forEach(p=>{if(!STORY.cast[p.id])e.push(`${n}: "${p.id}" is not in cast`);if(p.wear)wearOk(p.wear,`${n} ${p.id} wear`);thoughtOk(p,`${n} ${p.id}`)});has(Object.keys(PACE),s.jeep,n+' jeep');if(s.driver&&!STORY.cast[s.driver])e.push(`${n}: driver "${s.driver}" is not in cast`);
