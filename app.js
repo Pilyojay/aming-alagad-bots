@@ -152,18 +152,21 @@ const noVoice=st=>{say(st).forEach(l=>{delete l.d;delete l.spoken});return{story
 function fit(st,secs){say(st).forEach(l=>{delete l.d;delete l.spoken});const e=storyEngine(st),k=secs/(e.duration-.6);say(st).forEach((l,i)=>l.d=+((e.lines[i][1]-e.lines[i][0])*k).toFixed(3));return st}
 /* ElevenLabs gives no word times for this voice, so find each line in the recording itself: the narrator pauses after every
    sentence. Pauses and quiet dips are the possible line ends; the best path through them keeps every line near its natural length
-   and prefers real pauses. Returns [start of speech, end of speech] for each line, or null. */
-function hearLines(x,rate,says){const F=Math.round(rate/100),n=Math.floor(x.length/F),db=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=i*F;j<(i+1)*F;j++)s+=x[j]*x[j];db[i]=10*Math.log10(s/F+1e-9)}
+   and prefers real pauses. near: ElevenLabs' own times where it sends them; they can be more than half a second off, so they only
+   lean the choice. Returns [start of speech, end of speech] for each line, or null. */
+function hearLines(x,rate,says,near){const F=Math.round(rate/100),n=Math.floor(x.length/F),db=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=i*F;j<(i+1)*F;j++)s+=x[j]*x[j];db[i]=10*Math.log10(s/F+1e-9)}
  const sorted=[...db].sort((a,b)=>a-b),loud=sorted[Math.floor(n*.9)],quiet=sorted[Math.floor(n*.03)],cut=Math.max(loud-30,Math.min(quiet+8,loud-18)),on=i=>db[i]>cut;
  let a=0,z=n-1;while(a<n&&!(on(a)&&on(a+2)))a++;while(z>a&&!on(z))z--;if(z-a<50||says.length<1)return null;
  const P=[{s:a,e:a,g:0}];for(let i=a;i<z;){if(on(i)){i++;continue}let j=i;while(j<z&&!on(j))j++;if(j-i>=6)P.push({s:i,e:j,g:(j-i)/100});i=j}
+ /* a pause with a breath or room noise in it is not silent, only much quieter for a while */
+ for(let i=a;i<z;){if(db[i]>loud-17){i++;continue}let j=i;while(j<z&&db[j]<=loud-17)j++;if(j-i>=18&&!P.some(p=>i<=p.e&&j>=p.s))P.push({s:i,e:j,g:(j-i)/200});i=j}
  const sm=i=>(db[i-2]+db[i-1]+db[i]+db[i+1]+db[i+2])/5;for(let i=a+12;i<z-12;i++){let low=sm(i)<loud-9;for(let k=1;low&&k<=10;k++)if(sm(i-k)<sm(i)||sm(i+k)<=sm(i))low=false;if(low&&!P.some(p=>i>=p.s-8&&i<=p.e+8))P.push({s:i,e:i,g:0})}
  P.sort((p,q)=>p.s-q.s);P.push({s:z+1,e:z+1,g:0});const N=says.length,M=P.length;if(M<N+1)return null;
  const w=says.map(t=>(t.toLowerCase().normalize('NFD').match(/[aeiou]/g)||[]).length*2+t.replace(/[^a-z0-9]/gi,'').length+(t.match(/\d/g)||[]).length*5+1),com=says.map(t=>(t.slice(0,-1).match(/[,;:.!?…—]/g)||[]).length*.22),sum=v=>v.reduce((p,c)=>p+c,0);
  let k=(z-a)/100/sum(w)*.85,cutAt=null;
  for(let go=0;go<3;go++){const C=[],B=[];let prev=new Float64Array(M).fill(Infinity);prev[0]=0;
   for(let i=0;i<N;i++){const cur=new Float64Array(M).fill(Infinity),from=new Int32Array(M).fill(-1),ex=w[i]*k+com[i],sd=.13*ex+.12,last=i==N-1;
-   for(let q=i+1;q<(last?M:M-1);q++){if(last&&q<M-1)continue;const reward=last?0:P[q].g?-7*Math.min(P[q].g,.4)/.4:5;for(let p=q-1;p>=i;p--){const d=(P[q].s-P[p].e)/100;if(d>ex*2.2+1)break;if(prev[p]==Infinity||d<.15)continue;const r=(d-ex)/sd,c=prev[p]+r*r+reward;if(c<cur[q]){cur[q]=c;from[q]=p}}}
+   for(let q=i+1;q<(last?M:M-1);q++){if(last&&q<M-1)continue;const off=last||!near?0:((P[q].s+P[q].e)/200-(near[i][1]+near[i+1][0])/2)/.35,reward=last?0:(P[q].g?-7*Math.min(P[q].g,.4)/.4:5)+Math.min(off*off,9);for(let p=q-1;p>=i;p--){const d=(P[q].s-P[p].e)/100;if(d>ex*2.2+1)break;if(prev[p]==Infinity||d<.15)continue;const r=(d-ex)/sd,c=prev[p]+r*r+reward;if(c<cur[q]){cur[q]=c;from[q]=p}}}
    B.push(from);prev=cur}
   if(prev[M-1]==Infinity)return cutAt;let q=M-1;const at=[];for(let i=N-1;i>=0;i--){const p=B[i][q];at.unshift([P[p].e/100,P[q].s/100,P[q].g]);q=p}
   cutAt=at;k=(sum(at.map(v=>v[1]-v[0]))-sum(com))/sum(w)}
@@ -233,13 +236,16 @@ async function makeCast(id,signal,plan){const v=V.get(id),L=say(JSON.parse(v.sto
   if(!one){const got=await take({prompt:text,voice_id:p.voice,...(flow?{flow_id:flow}:{})},signal,`Recording ${name}, voice ${i+1} of ${plan.length}`,i/plan.length,(i+.9)/plan.length);flow=got.flow;one={voice:p.voice,text,model,link:got.link,secs:got.secs,at:(wordEnds(got.words,says)||[]).flat()}}
   parts.push({...one,lines:p.lines});await save({...V.get(id),parts:[...parts,...old.filter(o=>!parts.some(x=>x.voice==o.voice))],partsok:false})}
  voices.delete(id);await save({...V.get(id),parts,partsok:true,vlink:null,sound:false,stale:true,verr:null});log('film',`Recorded ${parts.length} voices for "${v.title}".`)}
-/* put the lines of all the takes back in story order, equally loud, with a breath between them; sets every line's length too */
-function weave(st,takes,rate){const L=say(st),N=L.length,seg=Array(N),scene=st.scenes.flatMap((s,i)=>s.lines.map(()=>i)),level=[];
- takes.forEach((k,n)=>{let e=0,c=0;k.at.forEach(([a,z])=>{for(let i=Math.round(a*rate);i<z*rate&&i<k.x.length;i+=3){e+=k.x[i]**2;c++}});level[n]=Math.sqrt(e/(c||1))||1;
-  k.lines.forEach((l,i)=>{const[a,z]=k.at[i],pz=i?k.at[i-1][1]:0,na=k.at[i+1]?.[0]??k.x.length/rate;seg[l]={n,a:Math.max(a-.06,(pz+a)/2),z:Math.min(z+.14,(z+na)/2),say:z}})});
- const to=level[0],at=[];let t=0;seg.forEach((s,i)=>{at.push(t);t+=s.z-s.a+(i==N-1?.3:scene[i+1]!=scene[i]?.42:seg[i+1].n!=s.n?.24:.16)});
- const out=new Float32Array(Math.ceil(t*rate)),fade=Math.round(rate*.012);
- seg.forEach((s,i)=>{const k=takes[s.n],g=Math.max(.45,Math.min(2.2,to/level[s.n])),a=Math.round(s.a*rate),n=Math.min(Math.round((s.z-s.a)*rate),k.x.length-a),o=Math.round(at[i]*rate);for(let j=0;j<n;j++)out[o+j]=Math.max(-.98,Math.min(.98,k.x[a+j]*g*Math.min(1,j/fade,(n-j)/fade)));L[i].d=+((at[i+1]??t)-at[i]).toFixed(3);L[i].spoken=+(s.say-s.a).toFixed(3)});
+/* put the lines of all the takes back in story order, with a breath where the speaker changes; sets every line's length too.
+   Lines that one voice says straight after each other stay as they were recorded, never cut apart. A shout and a murmur in one
+   recording can be 13 dB apart, so every line is brought most of the way to the narrator's usual loudness. */
+function weave(st,takes,rate){const L=say(st),N=L.length,seg=Array(N),scene=st.scenes.flatMap((s,i)=>s.lines.map(()=>i));
+ const loud=(x,a,z)=>{const F=Math.round(rate/50),v=[];for(let i=Math.round(a*rate);i+F<=z*rate&&i+F<=x.length;i+=F){let s=0;for(let j=0;j<F;j++)s+=x[i+j]**2;v.push(s/F)}const top=Math.max(...v,1e-9),on=v.filter(e=>e>top*.01);return Math.sqrt(on.reduce((p,c)=>p+c,0)/(on.length||1))||.1};
+ takes.forEach((k,n)=>k.lines.forEach((l,i)=>{const[a,z]=k.at[i],pz=i?k.at[i-1][1]:0,na=k.at[i+1]?.[0]??k.x.length/rate;seg[l]={n,i,a:Math.max(a-.06,(pz+a)/2),z:Math.min(z+.14,(z+na)/2),say:z,v:loud(k.x,a,z)}}));
+ const on=i=>seg[i+1]?.n==seg[i].n&&seg[i+1].i==seg[i].i+1,mid=seg.filter(s=>!s.n).map(s=>s.v).sort((a,b)=>a-b),to=mid[mid.length>>1],at=[];let t=0;
+ seg.forEach((s,i)=>{at.push(t);s.g=Math.max(.35,Math.min(2.5,(to/s.v)**.85));if(on(i))s.z=seg[i+1].a;t+=s.z-s.a+(i==N-1?.3:on(i)?0:scene[i+1]!=scene[i]?.42:.24)});
+ const out=new Float32Array(Math.ceil(t*rate)),fade=Math.round(rate*.012),slide=Math.round(rate*.03),soft=v=>{const m=Math.abs(v);return m<.7?v:Math.sign(v)*(.7+.28*Math.tanh((m-.7)/.28))};
+ seg.forEach((s,i)=>{const k=takes[s.n],a=Math.round(s.a*rate),n=Math.min(Math.round((s.z-s.a)*rate),k.x.length-a),o=Math.round(at[i]*rate),head=i&&on(i-1),tail=on(i),was=head?seg[i-1].g:s.g;for(let j=0;j<n;j++)out[o+j]=soft(k.x[a+j]*(j<slide?was+(s.g-was)*j/slide:s.g)*Math.min(1,head?1:j/fade,tail?1:(n-j)/fade));L[i].d=+((at[i+1]??t)-at[i]).toFixed(3);L[i].spoken=+(s.say-s.a).toFixed(3)});
  return out}
 /* no pause found: share the recording out by the length of the lines */
 function share(x,rate,says){const w=says.map(s=>s.length+6),all=w.reduce((a,b)=>a+b,0),T=x.length/rate;let t=0;return says.map((_,i)=>{const a=t;t+=T*w[i]/all;return[a+.03,t-.08]})}
@@ -250,7 +256,7 @@ o=wave.open('all.wav','wb');o.setparams((1,2,${RATE},0,'NONE',''));n=[]
 for i in range(${P.length}):
   w=wave.open('p%d.wav'%i);k=w.getnframes();n.append(k);o.writeframes(w.readframes(k)+bytes(${RATE}))
 o.close();open('n.txt','w').write(' '.join(map(str,n)))" && ffmpeg -v error -y -i all.wav -c:a libopus -b:a 40k v.ogg && cat n.txt`,signal);
- const x=buf.getChannelData(0),st=JSON.parse(V.get(id).story),L=say(st);let o=0;const takes=P.map((p,i)=>{const n=+extra[i],y=x.subarray(o,o+n);o+=n+RATE/2;const says=p.lines.map(l=>L[l].say),w=p.at||[],at=w.length==2*says.length?says.map((_,j)=>[w[2*j],w[2*j+1]]):hearLines(y,RATE,says)||share(y,RATE,says);return{x:y,lines:p.lines,at}});
+ const x=buf.getChannelData(0),st=JSON.parse(V.get(id).story),L=say(st);let o=0;const takes=P.map((p,i)=>{const n=+extra[i],y=x.subarray(o,o+n);o+=n+RATE/2;const says=p.lines.map(l=>L[l].say),w=p.at||[],near=w.length==2*says.length?says.map((_,j)=>[w[2*j],w[2*j+1]]):null,at=hearLines(y,RATE,says,near)||near||share(y,RATE,says);return{x:y,lines:p.lines,at}});
  const y=weave(st,takes,RATE),b=new AudioBuffer({length:y.length,numberOfChannels:1,sampleRate:RATE});b.copyToChannel(y,0);voices.set(id,b);
  await save({...V.get(id),story:JSON.stringify(st),timed:b.duration,sound:true,stale:true,vnew:true,verr:null});log('film',`Added ${P.length} voices to "${v.title}".`)}
 $('mkvoice').onclick=()=>{const id=cur;run(async sig=>{const v=V.get(id);if(v.sound||!recorded(v))await makeVoice(id,sig);const bad=await addVoice(id,sig);openVideo(id);if(bad)return toast(bad);await filmInto(id,sig);openVideo(id);toast('Done. Your video has sound.')}).then(()=>{if(!$('gerr').hidden)toast($('gerr').textContent)})};
