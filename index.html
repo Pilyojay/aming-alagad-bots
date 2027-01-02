@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aming Alagad bots</title>
-<meta name="claude:search" content="A video bots office: seven small robots walk, chat and work at desks in a pixel-art office, and each opens its own panel. Type a story topic and they write a Tagalog cartoon, film it to MP4 with an ElevenLabs voice, caption it and give it a posting time. Has an office view, a connected workflow view and a live bot log. Other names: story video generator, content scheduler, social media bot office.">
+<meta name="claude:search" content="A video bots office: eight small robots walk, chat and work at desks in a pixel-art office, and each opens its own panel. Type a story topic and they write a Tagalog cartoon, film it to MP4 with an ElevenLabs voice, caption it and give it a posting time. Albums keep a story's parts together and join them into one full YouTube video. Has an office view, a connected workflow view and a live bot log. Other names: story video generator, content scheduler, social media bot office.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Figtree:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#15131d;--stage:#1e1b2a;--card:#292538;--field:#1b1826;--line:#4a4463;--ink:#f6f1e6;--soft:#b9b1cc;--go:#f0563c;--goink:#1d0703;--flow:#5fd38a;--warn:#ffc46b}
@@ -33,7 +33,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding-bloc
 #log{border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr);position:relative}#log h2{padding:14px 16px 10px;font-size:20px}
 #loglist{position:absolute;inset:48px 0 0;overflow:auto;padding:0 16px 14px;display:grid;gap:12px;align-content:start;scrollbar-width:thin}.ev{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}.ev img{width:28px;height:35px;image-rendering:pixelated}.ev small{color:var(--soft);font-size:13px}
 #status{grid-column:1/-1;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 16px;background:var(--card)}#status>img{width:32px;height:40px;image-rendering:pixelated}#mgr{flex:1 1 220px}#prog{flex:1 1 260px;display:flex;gap:12px;align-items:center}#prog>div:first-child{flex:1}
-#vids{padding-block:28px 56px}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 28px}
+#vids{padding-block:28px 56px}#albs{padding-block:12px 4px}#albs .b{max-width:100%;overflow-wrap:anywhere;text-align:left}#albs [aria-pressed=true]{background:var(--ink);color:var(--bg)}#vids .alb{max-width:220px;font-size:14px;min-height:44px;flex:1 1 130px}.part{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-block:10px}.part .th{width:36px;flex:none}.part>.acts{display:flex;gap:8px 12px;align-items:center;flex:0 1 auto;margin-left:48px;flex-wrap:wrap}.part>div{flex:1 1 calc(100% - 60px);overflow-wrap:anywhere}.part .b{padding-inline:12px}.stat{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.stat b{font-variant-numeric:tabular-nums}.stat:not(.s){font-size:16px}.alb1{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:16px;display:grid;gap:12px}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 28px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--stage);color:var(--ink);padding:0;width:min(860px,calc(100vw - 20px));max-height:calc(100dvh - 24px);overflow:auto}dialog::backdrop{background:#0b0911b8}
 #dh{position:sticky;top:0;z-index:4;background:var(--card);border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 16px}#dh img{width:44px;height:55px;image-rendering:pixelated}#dstat{color:var(--flow);font-weight:600;font-size:14px}
 dialog section{padding:18px 16px 24px;display:grid;gap:16px;align-content:start}
@@ -69,14 +69,14 @@ summary{cursor:pointer;font-weight:600;padding-block:10px}
 <div class="seg" role="group" aria-label="View"><button data-view="office" aria-pressed="true">Office</button><button data-view="flow" aria-pressed="false">Workflow</button></div>
 <button class="b go" data-open="generate">New video</button><button class="b" data-open="post">Hand to Claude</button></header>
 <div id="main">
- <div id="stage"><div id="v-office"><div id="scroll"><div id="world"><canvas id="office" role="img" aria-label="Pixel-art office with seven robots at work"></canvas><div id="tags"></div></div></div><div id="zoom"><button class="b" id="zout" aria-label="Zoom out">&minus;</button><button class="b" id="zin" aria-label="Zoom in">+</button></div></div>
+ <div id="stage"><div id="v-office"><div id="scroll"><div id="world"><canvas id="office" role="img" aria-label="Pixel-art office with eight robots at work"></canvas><div id="tags"></div></div></div><div id="zoom"><button class="b" id="zout" aria-label="Zoom out">&minus;</button><button class="b" id="zin" aria-label="Zoom in">+</button></div></div>
  <div id="flow" hidden><svg id="wires" aria-hidden="true"></svg><div id="cards"></div></div></div>
  <aside id="log"><h2>Bot log</h2><div id="loglist" aria-live="polite"></div></aside>
  <div id="status"><div id="streak"></div><button class="b" id="praise">Good job, bots!</button><img id="mface" alt=""><p id="mgr"><b>Bot Manager</b> <span id="mtext"></span></p>
   <div id="prog" hidden><div><p id="ptext"></p><div class="bar"><i id="pbar" style="width:0"></i></div></div><button class="b" id="stop">Stop</button></div><p id="gerr" class="err" role="alert" hidden></p></div>
 </div>
 <section id="posts" hidden><div class="ph"><h2>TikTok posts</h2><button class="b" id="pup" hidden>Update</button></div><p id="pmsg" class="s" aria-live="polite"></p><div id="plist"></div></section>
-<section id="vids"><h2>Videos</h2><p id="dbmsg" class="s" style="padding-block:10px">Loading your videos</p><div id="list"></div></section>
+<section id="vids"><div class="ph"><h2>Videos</h2><button class="b" data-a="newalbum">Create album</button></div><div id="albs" class="row"></div><p id="dbmsg" class="s" style="padding-block:10px">Loading your videos</p><div id="list"></div></section>
 </div>
 <dialog id="wd" aria-labelledby="wt"><div id="wh"><h2 id="wt"></h2><button class="b" id="wx">Close</button></div><video id="wv" controls playsinline preload="metadata"></video><div id="wb"><p class="s" id="wmsg"></p><div class="row"><button class="b go" id="wsave">Save video</button><button class="b" id="wedit">Edit</button></div></div></dialog>
 <dialog id="dlg" aria-labelledby="dname"><div id="dh"><img id="dface" alt=""><div><h2 id="dname"></h2><p class="s" id="djob"></p><p id="dstat"></p></div><button class="b" id="dx">Close</button></div>
@@ -85,6 +85,7 @@ summary{cursor:pointer;font-weight:600;padding-block:10px}
  <div class="row"><label for="mood">Mood<select id="mood"><option value="">Fit the topic</option><option>Funny</option><option>Touching</option><option>Scary</option><option>Inspiring</option></select></label>
  <label for="secs">Length<select id="secs"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="90">1 minute 30</option><option value="120" selected>2 minutes</option><option value="180">3 minutes</option></select></label></div>
  <div class="pick2"><span id="nl">Look</span><div class="seg" id="newlook" role="group" aria-labelledby="nl"><button data-look="2d" aria-pressed="true">2D cartoon</button><button data-look="3d" aria-pressed="false">3D</button></div></div>
+ <div class="row"><label for="inalbum">Album<select id="inalbum" data-inalbum></select></label></div>
  <label class="tick"><input type="checkbox" id="withvoice" checked><span>Record an ElevenLabs voice (about <span id="gcost">1,800</span> credits)</span></label>
  <label class="tick"><input type="checkbox" id="newcast" checked><span>Girls and boys speak in their own voices</span></label>
  <div class="row"><button class="b go" id="gen">Generate video</button></div><p class="s">The bots write it with your pinoy story skill, film it, caption it and pick a time.</p>
@@ -100,11 +101,13 @@ summary{cursor:pointer;font-weight:600;padding-block:10px}
  <p class="s" id="noedit">This is the example from your skill. Your own story will show here.</p></div>
  <div class="col"><canvas id="cv" width="720" height="1280" role="img" aria-label="Story preview"></canvas><div class="row" style="flex-wrap:nowrap"><button class="b" id="play">Play</button><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the video"></div></div></div></section>
 <section id="p-load"><label for="about">What are these about? (optional)<input id="about" placeholder="Helps the caption, since the bots cannot hear the sound"></label>
+ <label for="inalbum2">Album<select id="inalbum2" data-inalbum></select></label>
  <div class="drop" id="drop"><h3>Drop videos here</h3><p class="s">MP4 or WebM up to 32 MB is kept in the app. Bigger files and MOV get a caption and a time, but you keep the file yourself.</p><button class="b go" id="pick">Choose videos</button><input type="file" id="files" accept="video/*" multiple hidden></div><p id="lmsg" class="s" aria-live="polite"></p></section>
 <section id="p-caption"><label for="rules">Caption rules, separated by commas<textarea id="rules" rows="2" placeholder="kwentong pinoy, magtanong sa dulo, walang English"></textarea></label><div id="caps"></div></section>
 <section id="p-schedule"><div id="slots"></div><div id="sched"></div></section>
 <section id="p-post"><p>This app cannot post by itself. The Posting Bot writes the instructions, you paste them into Claude in Chrome on a computer, and Claude fills in each upload page where you are signed in. You choose the file and confirm the post.</p><div id="post"></div></section>
+<section id="p-album"><div class="row" style="align-items:end"><label for="alname">New album<input id="alname" maxlength="80" placeholder="Hanggang sa Huling Kanta"></label><button class="b go" id="mkalbum" style="flex:none">Create album</button></div><div id="alblist"></div><input type="file" id="partfile" accept="video/*" hidden></section>
 <section id="p-check"><div id="check"></div></section>
 </dialog><div id="toast" role="status" hidden></div>
-<script src="standalone.js"></script><script src="engine.js"></script><script src="muxer.js"></script><script src="office.js"></script><script src="app.js"></script>
+<script src="standalone.js"></script><script src="engine.js"></script><script src="muxer.js"></script><script src="join.js"></script><script src="office.js"></script><script src="app.js"></script>
 </body></html>

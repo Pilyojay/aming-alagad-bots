@@ -52,7 +52,7 @@ function Office({canvas,colors,still,onmove}){
  const desk=(x,y,c)=>{put(x+.7,y-1.05,.8,.3,(a,b)=>box(a,b,5,.8,.25,15,'#4b4470'),{walk:1});put(x,y,2.3,.9,(a,b)=>{box(a+.05,b+.1,0,.2,.7,9,'#6b4022');box(a+2.05,b+.1,0,.2,.7,9,'#6b4022');box(a,b,9,2.3,.9,3,'#b8763a');box(a+.75,b+.25,12,.85,.12,8,'#cfd3e6');faceY(a+1.05,b+.375,15,.25,2,c);box(a+.15,b+.35,12,.22,.22,4,'#fdf8ea');box(a+1.95,b+.3,12,.12,.12,7,'#6b4022');box(a+1.82,b+.2,19,.36,.36,4,'#ffd873')})};
  const plant=(x,y)=>put(x,y,.6,.6,(a,b)=>{box(a+.1,b+.1,0,.45,.45,7,'#c55a3a');const[p,q]=P(a+.3,b+.3,8);for(const[i,j,w,c]of[[-7,-9,6,'#3f9b4e'],[2,-10,6,'#57b85c'],[-4,-15,8,'#4aa955'],[-9,-4,6,'#37894a'],[4,-5,6,'#3f9b4e'],[-1,-19,4,'#6fcb6a']])poly([[p+i,q+j],[p+i+w,q+j],[p+i+w,q+j+5],[p+i,q+j+5]],c)});
  const shelf=(x,y,w,d,row)=>put(x,y,w,d,(a,b)=>{box(a,b,0,w,d,31,'#7a4b28');for(let z=2;z<30;z+=10)row(a,b,z)});
- desk(2.2,2.7,colors.generate);desk(8,2.7,colors.caption);desk(13.7,2.7,colors.schedule);desk(2.3,7.6,colors.film);desk(2.6,12.6,colors.load);desk(13.9,7.8,colors.post);desk(14,12.6,colors.check);
+ desk(2.2,2.7,colors.generate);desk(8,2.7,colors.caption);desk(13.7,2.7,colors.schedule);desk(2.3,7.6,colors.film);desk(2.6,12.6,colors.load);desk(13.9,7.8,colors.post);desk(14,12.6,colors.check);desk(8,12.9,colors.album);put(10.5,13.5,.9,.3,(a,b)=>{box(a+.4,b+.1,0,.12,.12,10,'#17141f');box(a,b,10,.95,.22,12,'#e8332b');for(let i=0;i<5;i++)faceY(a+.36+i*.055,b+.23,13.5+i*.5,.06,5-i,'#fdf8ea')});
  shelf(.7,.1,2,.55,(a,b,z)=>{for(let i=0;i<9;i++)faceY(a+.1+i*.2,b+.56,z,.17,5+(i*7+z)%3,['#e8553f','#f2b63d','#3fb8b0','#5a8cf0','#fdf8ea'][(i+z)%5])});
  shelf(.1,10,.6,2,(a,b,z)=>{for(let i=0;i<3;i++)faceX(a+.61,b+.12+i*.62,z,.5,6,i%2?'#d9a25a':'#c58a42')});
  plant(4.7,.3);plant(11.2,.4);plant(17,.3);plant(.3,8.7);plant(5.9,13.8);plant(11.7,13.8);plant(16.8,14-.2);
@@ -81,8 +81,8 @@ function Office({canvas,colors,still,onmove}){
  const near=(x,y)=>{let b=null,m=1e9;for(let i=0;i<N;i++)for(let j=0;j<M;j++)if(ok[i][j]){const e=(i*.5+.25-x)**2+(j*.5+.25-y)**2;if(e<m){m=e;b=[i,j]}}return b};
  function path(a,b){const s=near(...a),e=near(...b),from=new Map([[s+'',null]]),q=[s];for(const c of q){if(c+''==e+'')break;for(const[u,v]of[[1,0],[0,1],[-1,0],[0,-1]]){const n=[c[0]+u,c[1]+v];if(ok[n[0]]?.[n[1]]&&!from.has(n+'')){from.set(n+'',c);q.push(n)}}}
   if(!from.has(e+''))return null;const o=[b];for(let c=e;c;c=from.get(c+''))o.push([c[0]*.5+.25,c[1]*.5+.25]);return o.reverse()}
- const HOME={generate:[3.35,2.3],caption:[9.15,2.3],schedule:[14.85,2.3],film:[3.45,7.2],load:[3.75,12.2],post:[15.05,7.4],check:[15.15,12.2]};
- const SPOTS=[[7,7.4],[8.8,7.5],[10.2,7],[11.4,6.8],[6.3,9.6],[9.8,9.6],[9.6,11.7],[8,12.6],[10.4,12.8],[11.7,9.3],[7.2,13.4]];
+ const HOME={generate:[3.35,2.3],caption:[9.15,2.3],schedule:[14.85,2.3],film:[3.45,7.2],load:[3.75,12.2],post:[15.05,7.4],check:[15.15,12.2],album:[9.15,12.5]};
+ const SPOTS=[[7,7.4],[8.8,7.5],[10.2,7],[11.4,6.8],[6.3,9.6],[9.8,9.6],[10,12.2],[11.7,9.3],[7.2,13.4]];
  const bots=Object.keys(HOME).map((id,i)=>({id,i,c:colors[id],x:HOME[id][0],y:HOME[id][1],path:[],home:true,until:4+i*2.7,look:1,say:null}));
  const busy=new Set();let raf=0,last=0,T=0;
  const CHAT=[['Kape muna?','Sige, libre mo!'],['Merienda na ba?','Banana cue, tara.'],['Ang ganda ng kwento kanina.','Naiyak nga ako.'],['Kanta tayo mamaya?','Ako sa My Way.'],['May bago bang video?','Hintay lang tayo.'],['Ang lakas ng ulan.','Buti nasa loob tayo.']];
