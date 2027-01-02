@@ -1,6 +1,6 @@
 /* Joins finished films into one MP4 of any length. joinFilms({films, wide, signal, tick}) reads the films one at a time and
    never changes them. Each film is {name, get: async () => Blob}. Needs Mp4Muxer (muxer.js). */
-const JOIN={fps:24,rate:48000,bitrate:4e6};
+const JOIN={fps:24,rate:48000,bitrate:4e6,size:55e7};
 /* the parts of an MP4 or MOV file that are needed to decode its pictures */
 function readFilm(u){const v=new DataView(u.buffer,u.byteOffset,u.byteLength),str=p=>String.fromCharCode(...u.subarray(p,p+4)),hex=n=>n.toString(16).padStart(2,'0');
  const kids=(a,z)=>{const o=[];for(let p=a;p+8<=z;){let n=v.getUint32(p),h=8;if(n==1){n=Number(v.getBigUint64(p+8));h=16}else if(!n)n=z-p;if(n<h||p+n>z)break;o.push({t:str(p+4),a:p+h,z:p+n});p+=n}return o};
@@ -37,7 +37,8 @@ async function joinFilms({films,wide=true,signal,tick=()=>{},setup=d=>d}){const 
  /* first look: every film must be readable before the long work starts */
  const info=[];for(const[i,f]of films.entries()){stop();tick(0,`Checking ${f.name}`);let r=null;try{r=readFilm(new Uint8Array(await(await f.get()).arrayBuffer()))}catch(e){if(e?.code=='cancelled')throw e;throw{say:`"${f.name}" could not be loaded. Check your connection, then try again.`}}
   let ok=false;if(r)try{ok=(await VideoDecoder.isConfigSupported(r.conf)).supported}catch{}if(!ok)throw{say:`This browser cannot read "${f.name}". Use an MP4 of it, or open the app in Chrome on a computer.`};info.push({n:Math.max(1,Math.round(r.secs*F))})}
- const all=info.reduce((s,x)=>s+x.n,0),out=pieces(),mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.StreamTarget({onData:(d,p)=>out.write(d,p)}),video:{codec:V[0],width:W,height:H,frameRate:F},audio:{codec:A[0],numberOfChannels:2,sampleRate:R},fastStart:{expectedVideoChunks:all+8,expectedAudioChunks:Math.ceil(all/F*R/900)+50}});
+ const all=info.reduce((s,x)=>s+x.n,0);V[1].bitrate=Math.round(Math.max(18e5,Math.min(JOIN.bitrate,JOIN.size*8/(all/F)))); // a 40 minute film stays near 600 MB
+ const out=pieces(),mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.StreamTarget({onData:(d,p)=>out.write(d,p)}),video:{codec:V[0],width:W,height:H,frameRate:F},audio:{codec:A[0],numberOfChannels:2,sampleRate:R},fastStart:{expectedVideoChunks:all+8,expectedAudioChunks:Math.ceil(all/F*R/900)+50}});
  let bad=null;const err=e=>bad??=e,venc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:err}),aenc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,setup(m,A[0])),error:err});venc.configure(V[1]);aenc.configure(A[1]);
  const can=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.imageSmoothingQuality='high';return[c,g]},[c,g]=can(W,H),[s1,g1]=can(96,96),[s2,g2]=can(14,14),[s3,g3]=can(96,96);
  const turned={};const upright=(f,rot)=>{if(!rot)return[f,f.displayWidth,f.displayHeight];const w=rot%180?f.displayHeight:f.displayWidth,h=rot%180?f.displayWidth:f.displayHeight;if(turned.w!=w||turned.h!=h){const[a,b]=can(w,h);Object.assign(turned,{w,h,a,b})}const b=turned.b;b.save();b.translate(w/2,h/2);b.rotate(rot*Math.PI/180);b.drawImage(f,-f.displayWidth/2,-f.displayHeight/2);b.restore();return[turned.a,w,h]};
